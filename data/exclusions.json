@@ -1,4 +1,13 @@
 {
-  "_doc": "Districts the owner has chosen to keep out of the daily pool, keyed by district id (see public/data/districts.json). They stay playable in practice mode and still show on the reveal map. Run `npm run build-data` after editing.",
-  "daily": {}
+  "_doc": "Owner's choices for the daily pools, keyed by id. Excluded entries stay playable in practice mode, are accepted as guesses and still show on the reveal map. Run `npm run build-data` and then `npm run build-schedule` after editing.",
+  "daily": {
+    "9": "Leh: SoI's official shape includes Gilgit-Baltistan and Aksai Chin and does not look like the district players know"
+  },
+  "easyDaily": {
+    "LA": "Ladakh: same reason as Leh",
+    "CH": "Chandigarh: a speck at state scale",
+    "LD": "Lakshadweep: specks of islands",
+    "PY": "Puducherry: four scattered enclaves",
+    "DH": "Dadra and Nagar Haveli and Daman and Diu: three scattered enclaves"
+  }
 }

@@ -46,8 +46,12 @@ geometric change is simplification for display.
   - 34 districts in Assam, Arunachal Pradesh, Manipur and West Bengal carry SoI's remark
     "Not Verified on Ground". They are shown as published.
 - Silhouettes of the J&K and Ladakh districts were reviewed by the owner before the daily pool was
-  fixed. Districts the owner excludes are listed in `data/exclusions.json`; they stay on the map and
-  in practice mode.
+  fixed. The owner's exclusions are in `data/exclusions.json`; excluded districts stay on the map,
+  are accepted as guesses and appear in practice mode:
+  - **Leh** is not a daily answer: SoI's shape (with Gilgit-Baltistan and Aksai Chin) does not look
+    like the district players know. For the same reason **Ladakh** is not an easy-mode daily answer.
+  - **Mirpur** and **Muzaffarabad** are accepted as guesses and appear in practice mode, but are not
+    daily answers.
 
 ## How current the district set is
 
@@ -87,18 +91,27 @@ across releases.
 7. Easy mode: state and UT silhouettes come from the same merged districts.
 8. Difficulty (rough): districts with a capital, major city or landmark (`WELL_KNOWN` in
    `scripts/lib/names.ts`) or over 10,000 km² are "easy"; under 2,500 km² "hard"; the rest "medium".
-9. Daily pool: excludes the tiny urban districts listed in `scripts/lib/names.ts` (Delhi's 11,
-   Mumbai City and Suburban, Kolkata, Chennai, Hyderabad, Chandigarh, Puducherry's four, Daman,
-   Diu, Lakshadweep), anything under 300 km² (Srinagar, Jiribam), the two districts without LGD
-   codes, and the owner's exclusions.
+9. Daily pool (704 districts): excludes the tiny urban districts listed in `scripts/lib/names.ts`
+   (Delhi's 11, Mumbai City and Suburban, Kolkata, Chennai, Hyderabad, Chandigarh, Puducherry's
+   four, Daman, Diu, Lakshadweep), anything under 300 km² (Srinagar, Jiribam), the two districts
+   without LGD codes, and the owner's exclusions (Leh).
+10. Easy-mode daily pool (31 states/UTs): excludes Ladakh, and Chandigarh, Lakshadweep, Puducherry
+    and Dadra and Nagar Haveli and Daman and Diu, whose outlines are specks or scattered enclaves at
+    state scale. All 36 are still accepted as guesses and appear in practice.
+11. Fast daily load: `index.json` holds everything the game needs except geometry, and each
+    silhouette is also written to its own small file, `s/<token>.json`, where the token is a salted
+    FNV-1a hash of the id (`src/lib/token.ts`). The daily game loads the index and one ~1 KB shape
+    file instead of the whole `districts.json`, and no file name gives away the answer.
 
 ## Output
 
 | File | Contents | Size (gzip) |
 |---|---|---|
 | `public/data/districts.json` | 733 districts: `id` (LGD code), `name`, `state`, `stateCode`, `altNames`, `centroid` [lat, lon], `path` (SVG, 300 × 300), `areaKm2`, `difficulty`, `daily`, `m`, `wiki`; plus `maxDistKm` (largest centroid-to-centroid distance, 3,620 km) | ~347 KB |
-| `public/data/states.json` | 36 state/UT silhouettes for easy mode, same fields | ~21 KB |
+| `public/data/states.json` | 36 state/UT silhouettes for easy mode, same fields plus `region`, `ut` | ~21 KB |
 | `public/data/map.json` | India outline, state borders and disputed areas for the reveal map | ~17 KB |
+| `public/data/index.json` | Names, alternative names, state codes, centroids and Wikipedia titles (where not the default) of all districts and states; `maxDistKm`, `maxStateDistKm` | ~16 KB |
+| `public/data/s/<token>.json` | One file per district or state: `p` (silhouette path) and `m` (map transform) | ~1 KB each |
 
 The build fails if `districts.json` goes over 400 KB gzipped.
 

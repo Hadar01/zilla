@@ -7,6 +7,8 @@
 // Output: public/data/districts.json  district silhouettes + metadata
 //         public/data/states.json     state/UT silhouettes (easy mode)
 //         public/data/map.json        India outline + state borders (reveal map)
+//         public/data/index.json      names, alternatives and centroids only (autocomplete, hints)
+//         public/data/s/<token>.json  one silhouette per district/state, for a fast daily load
 //
 // Boundaries are used exactly as SoI publishes them. The only geometric change is
 // simplification for display; no boundary is edited, moved or re-drawn.
@@ -25,6 +27,7 @@ import {
 import { DISPUTED_PREFIX, STATE_BY_SOI, STATES, type StateInfo } from './lib/states.ts';
 import { MICRO_AREA_KM2, MICRO_DISTRICTS, NAME_OVERRIDES, WELL_KNOWN } from './lib/names.ts';
 import { haversineKm } from '../src/lib/geo.ts';
+import { shapeToken, stateToken } from '../src/lib/token.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'data/raw/SOI_Districts.geojsonl.7z');
@@ -136,8 +139,11 @@ function round(v: number, dec: number) {
 async function main() {
   const t0 = Date.now();
   const features = readFeatures(extract());
-  const exclusions: { daily?: Record<string, string> } = JSON.parse(fs.readFileSync(EXCLUSIONS, 'utf8'));
+  const exclusions: { daily?: Record<string, string>; easyDaily?: Record<string, string> } = JSON.parse(
+    fs.readFileSync(EXCLUSIONS, 'utf8'),
+  );
   const ownerExcluded = exclusions.daily ?? {};
+  const easyExcluded = exclusions.easyDaily ?? {};
 
   const districtFeatures: Feature[] = [];
   const disputed: Feature[] = [];
@@ -261,6 +267,12 @@ async function main() {
 
   const stateFeature = (fc: typeof statesFull, soi: string) => fc.features.find((f) => f.properties.S === soi);
 
+  // Wikipedia titles where the plain state name is ambiguous.
+  const STATE_WIKI: Record<string, string> = {
+    PB: 'Punjab, India',
+    JK: 'Jammu and Kashmir (union territory)',
+    PY: 'Puducherry (union territory)',
+  };
   const stateOut = STATES.map((st: StateInfo) => {
     const full = stateFeature(statesFull, st.soi);
     if (!full) throw new Error(`State ${st.soi} missing after dissolve`);
@@ -276,7 +288,9 @@ async function main() {
       centroid: [round(lat, 4), round(lon, 4)] as [number, number],
       path: encodePath(sil.rings, DEC),
       areaKm2: Math.round(areaKm2(mp)),
+      daily: !easyExcluded[st.code],
       m: boxToMap(sil.bb, sil.scale, sil.off),
+      wiki: STATE_WIKI[st.code] ?? st.name,
     };
   });
   let maxStateDistKm = 0;
@@ -310,12 +324,43 @@ async function main() {
   write('states.json', { ...meta, maxDistKm: round(maxStateDistKm, 1), states: stateOut });
   write('map.json', map);
 
+  // Light index for the game: everything except geometry. `w` (Wikipedia title) is only
+  // stored where it differs from "<name> district" (districts) or "<name>" (states).
+  write('index.json', {
+    maxDistKm: round(maxDistKm, 1),
+    maxStateDistKm: round(maxStateDistKm, 1),
+    states: stateOut.map(({ id, name, short, region, centroid, wiki }) => ({
+      id, name, short, region, c: centroid, ...(wiki !== name && { w: wiki }),
+    })),
+    districts: out.map((d) => ({
+      id: d.id, name: d.name, st: d.stateCode, c: d.centroid,
+      ...(d.altNames.length > 0 && { alt: d.altNames }),
+      ...(d.wiki !== `${d.name} district` && { w: d.wiki }),
+    })),
+  });
+
+  // One small file per silhouette, named by token.
+  const sDir = path.join(OUT, 's');
+  fs.rmSync(sDir, { recursive: true, force: true });
+  fs.mkdirSync(sDir);
+  const seen = new Map<string, string>();
+  const writeShape = (token: string, id: string, body: object) => {
+    if (seen.has(token)) throw new Error(`Token collision: ${id} and ${seen.get(token)}`);
+    seen.set(token, id);
+    // No id in the file: the client finds it by hashing the ids in index.json.
+    fs.writeFileSync(path.join(sDir, `${token}.json`), JSON.stringify(body));
+  };
+  for (const d of out) writeShape(shapeToken(d.id), d.id, { p: d.path, m: d.m });
+  for (const st of stateOut) writeShape(stateToken(st.id), st.id, { p: st.path, m: st.m });
+  console.log(`s/<token>.json    ${seen.size} silhouette files`);
+
   // Report.
   const byDiff = { easy: 0, medium: 0, hard: 0 };
   for (const d of out) byDiff[d.difficulty]++;
   const excluded = districts.filter((d) => d._reasons.length);
   console.log(`\n${out.length} districts (${disputed.length} disputed inter-state patches kept on the map only)`);
   console.log(`difficulty: ${JSON.stringify(byDiff)}  max centroid distance: ${maxDistKm.toFixed(0)} km`);
+  console.log(`easy-mode daily pool: ${stateOut.filter((s) => s.daily).map((s) => s.id).join(' ')}`);
   console.log(`daily pool: ${out.filter((d) => d.daily).length}; excluded ${excluded.length}:`);
   for (const d of excluded) console.log(`  ${d.id.padEnd(18)} ${d.name} (${d.stateCode}) ${d.areaKm2} km² - ${d._reasons.join('; ')}`);
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
