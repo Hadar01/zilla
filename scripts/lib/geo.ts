@@ -194,8 +194,16 @@ export function encodePath(rings: Ring[], dec = 1): string {
   const q = 10 ** dec;
   let out = '';
   for (const ring of rings) {
-    if (ring.length < 3) continue;
-    const r = ring.map(([x, y]) => [Math.round(x * q), Math.round(y * q)] as Pos);
+    const r: Pos[] = [];
+    for (const [x, y] of ring) {
+      const p: Pos = [Math.round(x * q), Math.round(y * q)];
+      const last = r[r.length - 1];
+      if (!last || last[0] !== p[0] || last[1] !== p[1]) r.push(p);
+    }
+    if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
+    // Fewer than 3 distinct corners after rounding draws nothing, and an `l` with no numbers
+    // would make the browser drop the rest of the path.
+    if (r.length < 3) continue;
     out += `M${fmt(r[0][0] / q, dec)} ${fmt(r[0][1] / q, dec)}l`;
     let prev = r[0];
     let first = true;

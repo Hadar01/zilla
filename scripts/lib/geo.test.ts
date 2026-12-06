@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { areaKm2, centroidLatLon, encodePath, fmt, simplifyRing, type Ring } from './geo.ts';
 
@@ -55,6 +57,25 @@ describe('encodePath', () => {
     const decoded = decodePath(encodePath([wiggle], 0))[0];
     const last = decoded[decoded.length - 1];
     expect(Math.abs(last[0] - wiggle[499][0])).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe('encodePath with tiny rings', () => {
+  it('drops rings that round to fewer than 3 corners', () => {
+    expect(encodePath([[[10.1, 10.1], [10.2, 10.3], [10.1, 10.2], [10.1, 10.1]]], 0)).toBe('');
+    expect(encodePath([[[0, 0], [5, 0], [5, 5], [0, 0]]], 0)).toBe('M0 0l5 0 0 5z');
+  });
+
+  it('left no empty segments in the generated data', () => {
+    const dir = path.resolve(__dirname, '../../public/data');
+    // Every ring is "M<x> <y>l<numbers>z"; an `l` straight before `z` is the bug.
+    const valid = (d: string) => d === '' || (d.startsWith('M') && d.endsWith('z') && !/l(?![-.\d])/.test(d) && !/[^-\d. Mlz]/.test(d));
+    const map = JSON.parse(fs.readFileSync(path.join(dir, 'map.json'), 'utf8'));
+    for (const p of [map.outline, map.disputed, ...map.states.map((s: { path: string }) => s.path)]) expect(valid(p)).toBe(true);
+    for (const f of fs.readdirSync(path.join(dir, 's'))) {
+      const { p } = JSON.parse(fs.readFileSync(path.join(dir, 's', f), 'utf8'));
+      expect(valid(p), f).toBe(true);
+    }
   });
 });
 

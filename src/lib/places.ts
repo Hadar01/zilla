@@ -1,0 +1,111 @@
+// Turns public/data/index.json into the lists the game searches and scores.
+
+import type { LatLon } from './geo';
+import { shapeToken, stateToken } from './token';
+
+export type Kind = 'district' | 'state';
+
+export interface Place {
+  id: string;
+  name: string;
+  /** Unique display name: "Bilaspur (HP)" where another district has the same name. */
+  label: string;
+  alt: string[];
+  /** What the badge compares: state code for districts, region for states. */
+  group: string;
+  /** What the hint reveals: state name for districts, region for states. */
+  groupName: string;
+  c: LatLon;
+  wiki: string;
+  /** Name of the shape file, and what the schedule stores. */
+  token: string;
+}
+
+export interface Catalog {
+  kind: Kind;
+  places: Place[];
+  byId: Map<string, Place>;
+  byToken: Map<string, Place>;
+  maxDistKm: number;
+}
+
+export interface IndexFile {
+  maxDistKm: number;
+  maxStateDistKm: number;
+  states: { id: string; name: string; short: string; region: string; c: LatLon; w?: string }[];
+  districts: { id: string; name: string; st: string; c: LatLon; alt?: string[]; w?: string }[];
+}
+
+/** Other names people use for states/UTs. Misspellings are left to the fuzzy search. */
+const STATE_ALTS: Record<string, string[]> = {
+  AN: ['Andaman', 'Nicobar', 'A&N'],
+  DH: ['Dadra and Nagar Haveli', 'Daman and Diu', 'Daman', 'Diu', 'DNH'],
+  DL: ['NCT of Delhi'],
+  JK: ['Jammu & Kashmir', 'Kashmir'],
+  LD: ['Laccadives'],
+  OR: ['Orissa'],
+  PY: ['Pondicherry'],
+  UK: ['Uttaranchal'],
+};
+
+const REGION_NAMES: Record<string, string> = {
+  North: 'North India',
+  Central: 'Central India',
+  East: 'East India',
+  Northeast: 'Northeast India',
+  West: 'West India',
+  South: 'South India',
+};
+
+function catalog(kind: Kind, places: Place[], maxDistKm: number): Catalog {
+  return {
+    kind,
+    places,
+    byId: new Map(places.map((p) => [p.id, p])),
+    byToken: new Map(places.map((p) => [p.token, p])),
+    maxDistKm,
+  };
+}
+
+export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
+  const stateInfo = new Map(ix.states.map((s) => [s.id, s]));
+
+  // A name is shared if it is the name or an alternative name of more than one district.
+  const nameCount = new Map<string, number>();
+  for (const d of ix.districts)
+    for (const n of [d.name, ...(d.alt ?? [])]) nameCount.set(n.toLowerCase(), (nameCount.get(n.toLowerCase()) ?? 0) + 1);
+
+  const districts = ix.districts.map((d): Place => {
+    const st = stateInfo.get(d.st)!;
+    return {
+      id: d.id,
+      name: d.name,
+      label: nameCount.get(d.name.toLowerCase())! > 1 ? `${d.name} (${st.short})` : d.name,
+      alt: d.alt ?? [],
+      group: d.st,
+      groupName: st.name,
+      c: d.c,
+      wiki: d.w ?? `${d.name} district`,
+      token: shapeToken(d.id),
+    };
+  });
+
+  const states = ix.states.map((s): Place => ({
+    id: s.id,
+    name: s.name,
+    label: s.name,
+    alt: [...(s.short !== s.name ? [s.short] : []), ...(STATE_ALTS[s.id] ?? [])],
+    group: s.region,
+    groupName: REGION_NAMES[s.region] ?? s.region,
+    c: s.c,
+    wiki: s.w ?? s.name,
+    token: stateToken(s.id),
+  }));
+
+  return {
+    district: catalog('district', districts, ix.maxDistKm),
+    state: catalog('state', states, ix.maxStateDistKm),
+  };
+}
+
+export const wikiUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
