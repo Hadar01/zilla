@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Game } from './components/Game';
 import { HowToPlay } from './components/HowToPlay';
 import { Modal } from './components/Modal';
+import { ShareButton } from './components/ShareButton';
 import { answerToken } from './lib/daily';
 import { loadCatalogs } from './lib/data';
 import type { Catalog, Kind } from './lib/places';
@@ -83,7 +84,8 @@ export function App() {
   } else {
     const kind: Kind = tab === 'easy' ? 'state' : 'district';
     game = (
-      <Game key={`${tab}${today}`} kind={kind} catalog={catalogs?.[kind] ?? null} answerToken={answerToken(kind, today)} puzzle={today} saveKey={`game:${kind}`} toast={toast} />
+      <Game key={`${tab}${today}`} kind={kind} catalog={catalogs?.[kind] ?? null} answerToken={answerToken(kind, today)} puzzle={today} saveKey={`game:${kind}`} toast={toast}
+        renderShare={(r) => <ShareButton result={{ ...r, puzzle: today }} toast={toast} />} />
     );
   }
 

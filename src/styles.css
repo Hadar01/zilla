@@ -365,6 +365,7 @@ footer {
 /* Result */
 
 .result {
+  scroll-margin-top: 8px;
   display: grid;
   gap: 10px;
   justify-items: center;
@@ -416,6 +417,28 @@ footer {
   fill: none;
   stroke: var(--accent);
   stroke-width: 3;
+}
+
+.share {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.share pre {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  font: 15px/1.35 system-ui, sans-serif;
+  text-align: left;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.share .primary {
+  min-width: 160px;
 }
 
 .countdown {

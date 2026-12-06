@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MAX_GUESSES } from '../config';
 import { loadShape, type Shape } from '../lib/data';
 import { feedback, gameStatus, type Feedback, type Status } from '../lib/game';
@@ -59,6 +59,8 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   const [hint, setHint] = useState(initial.hint);
   const [shape, setShape] = useState<Shape | null>(null);
   const [shapeFailed, setShapeFailed] = useState(false);
+  const [justFinished, setJustFinished] = useState(false);
+  const resultRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -100,6 +102,7 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
     setGuesses(next);
     const nextStatus = gameStatus(next, answer.id, MAX_GUESSES);
     if (nextStatus !== 'playing') {
+      setJustFinished(true);
       onFinish?.({
         kind,
         puzzle,
@@ -110,6 +113,11 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
     }
     return true;
   };
+
+  // Bring the result (and the Share button) into view when the last guess goes in.
+  useEffect(() => {
+    if (justFinished) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [justFinished]);
 
   if (shapeFailed || (catalog && !answer)) {
     return <p className="error">Today's shape didn't load. Check your connection and reload the page.</p>;
@@ -136,24 +144,23 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
         </div>
       ) : (
         answer && (
-          <section className="result" aria-live="polite">
+          <section className="result" aria-live="polite" ref={resultRef}>
             <p className="verdict">{status === 'won' ? WIN_LINES[rows.length - 1] : 'Arre! Not this time.'}</p>
             <h2>
               {answer.name}
               {kind === 'district' && <span className="muted">, {answer.groupName}</span>}
             </h2>
+            {renderShare?.(result)}
+            {puzzle === null && (
+              <button className="primary" onClick={onNext}>
+                Next {thing}
+              </button>
+            )}
             {shape && <RevealMap shape={shape} stateId={kind === 'district' ? answer.group : answer.id} label={answer.name} />}
             <a href={wikiUrl(answer.wiki)} target="_blank" rel="noopener noreferrer">
               About {answer.name} on Wikipedia ↗
             </a>
-            {renderShare?.(result)}
-            {puzzle === null ? (
-              <button className="primary" onClick={onNext}>
-                Next {thing}
-              </button>
-            ) : (
-              <Countdown />
-            )}
+            {puzzle !== null && <Countdown />}
           </section>
         )
       )}
