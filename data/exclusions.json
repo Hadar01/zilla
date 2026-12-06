@@ -1,0 +1,4 @@
+{
+  "_doc": "Districts the owner has chosen to keep out of the daily pool, keyed by district id (see public/data/districts.json). They stay playable in practice mode and still show on the reveal map. Run `npm run build-data` after editing.",
+  "daily": {}
+}

@@ -1,0 +1,119 @@
+# Zilla data
+
+All boundaries in Zilla come from one source: the **Survey of India (SoI) district boundaries**.
+No other boundary data is used, and no boundary is edited, moved or re-drawn. The only
+geometric change is simplification for display.
+
+## Source
+
+| | |
+|---|---|
+| Dataset | SoI district boundaries, from SoI's online maps portal (<https://onlinemaps.surveyofindia.gov.in/Digital_Product_Show.aspx>) |
+| File used | `data/raw/SOI_Districts.geojsonl.7z` |
+| Obtained from | The `districts` release of [ramSeraph/indian_admin_boundaries](https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/districts), which mirrors the SoI data |
+| Vintage | Downloaded from SoI by the mirror on **11 Dec 2023** (timestamp inside the archive). The district set itself is older than that; see below |
+| SHA-256 | `d160bc8cab093d58ba7f400a4ae44bd3d0ff521b7955bedfb0ff5dc5e8cc72ba` |
+| Contents | 742 polygons: 731 districts with LGD codes, 2 districts without LGD codes (Mirpur and Muzaffarabad, shown by SoI as part of Jammu and Kashmir), and 9 small inter-state disputed areas |
+
+## Licence and terms
+
+- The mirror publishes the file under **CC0 1.0** and asks users to credit DataMeet and the original
+  government source where possible.
+- The Department of Science and Technology's *Guidelines for acquiring and producing Geospatial
+  Data* (2021), clause xiii: "For political Maps of India of any scale including national, state and
+  other boundaries, SoI published maps or SoI digital boundary data are the standard to be used,
+  which shall be made easily downloadable for free and their digital display and printing shall be
+  permissible."
+- Zilla is free and non-commercial. **Re-check SoI's current terms before any monetisation.**
+- Credit shown in the app: "District boundaries: Survey of India".
+
+## Boundary compliance
+
+- SoI is the authority for India's external and internal boundaries, so the depiction is correct by
+  definition. Zilla uses SoI's polygons as published.
+- Checked after processing: the merged SoI districts were compared with SoI's own India outline
+  (DataMeet's copy of `IndiaBoundary`, downloaded from SoI's indiamaps.gov.in in 2018). Inside the
+  Jammu and Kashmir / Ladakh box the two cover 244,194 km² and 243,807 km² (0.16% apart); the
+  differences are thin digitising slivers under 70 km² each. Gilgit, Skardu, Hunza, Aksai Chin,
+  the Shaksgam valley, Muzaffarabad, Mirpur, Tawang and Kalapani all fall inside India, in the
+  districts SoI assigns them to.
+- As SoI shows them:
+  - **Leh** covers 154,029 km², including Gilgit-Baltistan and Aksai Chin.
+  - **Mirpur** and **Muzaffarabad** are districts of Jammu and Kashmir. They have no LGD code, so
+    they are kept out of the daily pool, but they are drawn on the map and are part of the J&K outline.
+  - The 9 inter-state disputed areas (on the MP/Gujarat/Rajasthan and WB/Bihar/Jharkhand borders) are
+    drawn as part of India's outline but not assigned to any state. They are not puzzle answers.
+  - 34 districts in Assam, Arunachal Pradesh, Manipur and West Bengal carry SoI's remark
+    "Not Verified on Ground". They are shown as published.
+- Silhouettes of the J&K and Ladakh districts were reviewed by the owner before the daily pool was
+  fixed. Districts the owner excludes are listed in `data/exclusions.json`; they stay on the map and
+  in practice mode.
+
+## How current the district set is
+
+SoI's file has **731 administered districts**. By 2025 India had roughly 780 to 790 (per LGD).
+SoI's boundary database lags behind district changes, so some newer districts are missing and
+appear as part of their parent district. Examples:
+
+- Andhra Pradesh: SoI still has the 13 districts from before the April 2022 reorganisation into 26.
+- Newer districts such as Vijayanagara (Karnataka), Malerkotla (Punjab) and Mayiladuthurai
+  (Tamil Nadu), and those created in Chhattisgarh (2022), Madhya Pradesh (2023) and Rajasthan (2023)
+  are not in the file.
+- Sikkim has the four districts from before its 2021 reorganisation (East, North, South, West Sikkim).
+
+Pure renames, where the area did not change, use the current name (for example Mewat is shown as
+**Nuh**, Hoshangabad as **Narmadapuram**, Aurangabad in Maharashtra as **Chhatrapati Sambhajinagar**).
+Where a later reorganisation changed the area, the SoI-era name is kept and the newer name is only
+accepted as an alternative guess, so the name always matches the shape. All names and alternatives
+are in `scripts/lib/names.ts`.
+
+When SoI publishes an updated district file, drop it into `data/raw/`, update the file name in
+`scripts/build-data.ts` if it changed, and rebuild. District ids are LGD codes, so they stay stable
+across releases.
+
+## Processing (`scripts/build-data.ts`)
+
+1. Extract the `.7z` (via the `7zip-bin` package) into `data/.cache/`.
+2. Area: spherical polygon area in km², holes subtracted.
+3. Centroid: area-weighted centroid in a local equirectangular frame, as `[lat, lon]`.
+4. Projection: Lambert conformal conic for India (standard parallels 12°28′N and 35°10′N, origin
+   24°N 80°E). It is conformal, so district shapes are not distorted.
+5. Silhouettes: each district is scaled to fill a 300 × 300 box (10 px margin), simplified with
+   Ramer–Douglas–Peucker at a 0.5 px tolerance, and stored as integer coordinates. Islands and
+   holes smaller than 2 px² at that scale are dropped.
+6. Reveal map: districts merged by state with mapshaper, simplified at 1.5 km, then projected into
+   a 1000-unit-wide map. Each district also stores a transform `m = [tx, ty, s]` that places its
+   silhouette on this map (`map = t + s × silhouette`), so no second copy of the geometry is needed.
+7. Easy mode: state and UT silhouettes come from the same merged districts.
+8. Difficulty (rough): districts with a capital, major city or landmark (`WELL_KNOWN` in
+   `scripts/lib/names.ts`) or over 10,000 km² are "easy"; under 2,500 km² "hard"; the rest "medium".
+9. Daily pool: excludes the tiny urban districts listed in `scripts/lib/names.ts` (Delhi's 11,
+   Mumbai City and Suburban, Kolkata, Chennai, Hyderabad, Chandigarh, Puducherry's four, Daman,
+   Diu, Lakshadweep), anything under 300 km² (Srinagar, Jiribam), the two districts without LGD
+   codes, and the owner's exclusions.
+
+## Output
+
+| File | Contents | Size (gzip) |
+|---|---|---|
+| `public/data/districts.json` | 733 districts: `id` (LGD code), `name`, `state`, `stateCode`, `altNames`, `centroid` [lat, lon], `path` (SVG, 300 × 300), `areaKm2`, `difficulty`, `daily`, `m`, `wiki`; plus `maxDistKm` (largest centroid-to-centroid distance, 3,620 km) | ~347 KB |
+| `public/data/states.json` | 36 state/UT silhouettes for easy mode, same fields | ~21 KB |
+| `public/data/map.json` | India outline, state borders and disputed areas for the reveal map | ~17 KB |
+
+The build fails if `districts.json` goes over 400 KB gzipped.
+
+## Regenerating
+
+```bash
+npm install
+npm run build-data
+```
+
+To review silhouettes after a change:
+
+```bash
+npx tsx scripts/review-sheet.ts          # J&K, Ladakh and other border districts
+npx tsx scripts/review-sheet.ts --all    # every district
+```
+
+Both write an HTML page to `data/.cache/`.
