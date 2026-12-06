@@ -1,0 +1,71 @@
+// All short UI text in one place.
+//
+// Phase 2 hook (Hindi toggle): add `export const hi: Strings = { ... }` with the same keys,
+// store the choice with writeJSON('lang', ...) and pick the object in `S`. The How to play text
+// is one component (HowToPlay.tsx); translate it as a whole. Place names come from the data
+// and stay in English until a Hindi name list is added there.
+
+import type { Kind } from './lib/places';
+
+const noun = (kind: Kind) => (kind === 'district' ? 'district' : 'state or UT');
+
+export const en = {
+  tabs: { daily: 'Daily', easy: 'Easy', practice: 'Practice' },
+  subtitle: {
+    daily: (n: number) => `#${n} · Guess the district`,
+    easy: (n: number) => `Easy #${n} · Guess the state or UT`,
+    practice: 'Practice · Guess the district',
+  },
+  credit: 'District boundaries: Survey of India',
+  help: 'How to play',
+  stats: 'Statistics',
+  close: 'Close',
+  loadFailed: "Couldn't load the district list.",
+  shapeFailed: "Today's shape didn't load. Check your connection and reload the page.",
+  retry: 'Try again',
+  notToScale: 'Not to scale',
+  outline: (kind: Kind) => `Outline of the mystery ${noun(kind)}`,
+  guessesLabel: 'Your guesses',
+  badge: (kind: Kind) => (kind === 'district' ? 'Same state' : 'Same region'),
+  go: (direction: string) => `go ${direction}`,
+  correct: 'correct',
+  directions: {
+    '⬆️': 'north', '↗️': 'north-east', '➡️': 'east', '↘️': 'south-east',
+    '⬇️': 'south', '↙️': 'south-west', '⬅️': 'west', '↖️': 'north-west',
+  } as Record<string, string>,
+  placeholder: (kind: Kind) => `Type a ${noun(kind)}…`,
+  loadingNames: 'Loading names…',
+  inputLabel: (kind: Kind) => `Your guess: a ${noun(kind)}`,
+  suggestions: 'Suggestions',
+  guess: 'Guess',
+  ambiguous: 'More than one has that name. Pick one from the list.',
+  notInList: (kind: Kind) => `Not in the list. Pick a ${noun(kind)} from the suggestions.`,
+  typeFirst: (kind: Kind) => `Type a ${noun(kind)} first.`,
+  alreadyGuessed: 'Already guessed',
+  hintButton: (kind: Kind) => `💡 Hint: show the ${kind === 'district' ? 'state' : 'region'}`,
+  hintText: 'Hint: it’s in',
+  winLines: ['Ek dum perfect!', 'Shabash!', 'Bahut badhiya!', 'Well played!', 'Phew, got it!', 'Just made it!'],
+  lost: 'Arre! Not this time.',
+  wiki: (name: string) => `About ${name} on Wikipedia ↗`,
+  next: (kind: Kind) => `Next ${noun(kind)}`,
+  mapLabel: (name: string) => `Map of India with ${name} highlighted`,
+  nextIn: 'Next one in',
+  seeYou: 'Kal phir milte hain!',
+  share: 'Share',
+  shareLabel: 'Your result to share',
+  copied: 'Copied! Paste it in WhatsApp',
+  copyFailed: "Couldn't copy. Long-press the grid to copy it.",
+  solved: (pct: number) => `${pct}% of players got it today`,
+  statsTitle: (kind: Kind) => (kind === 'district' ? 'Statistics · Daily' : 'Statistics · Easy'),
+  played: 'Played',
+  winPct: 'Win %',
+  streak: 'Streak',
+  maxStreak: 'Best streak',
+  distribution: 'Guess distribution',
+  noGames: 'No games yet. Your daily results will show here.',
+  practiceNote: 'Practice games are not counted.',
+};
+
+export type Strings = typeof en;
+
+export const S: Strings = en;

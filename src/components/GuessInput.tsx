@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Kind, Place } from '../lib/places';
 import type { Searcher, Suggestion } from '../lib/search';
+import { S } from '../strings';
 
 interface Props {
   searcher: Searcher | null;
@@ -16,7 +17,6 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const noun = kind === 'district' ? 'district' : 'state or UT';
 
   const suggestions = useMemo(() => (searcher && open ? searcher.suggest(text, 6) : []), [searcher, text, open]);
   const showList = open && suggestions.length > 0;
@@ -42,10 +42,10 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
     const r = searcher.resolve(text);
     // A partial name that fits only one place counts as that place ("Luckn" → Lucknow).
     const only = r === null ? searcher.suggest(text, 2) : [];
-    if (r === 'ambiguous') onError('More than one has that name. Pick one from the list.');
+    if (r === 'ambiguous') onError(S.ambiguous);
     else if (r) guess(r);
     else if (only.length === 1) guess(only[0].place);
-    else onError(text.trim() ? `Not in the list. Pick a ${noun} from the suggestions.` : `Type a ${noun} first.`);
+    else onError(text.trim() ? S.notInList(kind) : S.typeFirst(kind));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -68,7 +68,7 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
   return (
     <form className="guess" onSubmit={submit} autoComplete="off">
       {showList && (
-        <ul className="suggestions" id={listId} role="listbox" aria-label="Suggestions">
+        <ul className="suggestions" id={listId} role="listbox" aria-label={S.suggestions}>
           {suggestions.map((s, i) => (
             <li
               key={s.place.id}
@@ -93,8 +93,8 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
-        aria-label={`Your guess: a ${noun}`}
-        placeholder={searcher ? `Type a ${noun}…` : 'Loading names…'}
+        aria-label={S.inputLabel(kind)}
+        placeholder={searcher ? S.placeholder(kind) : S.loadingNames}
         disabled={!searcher}
         value={text}
         autoCapitalize="words"
@@ -111,7 +111,7 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
         onKeyDown={onKeyDown}
       />
       <button type="submit" className="primary" disabled={!searcher}>
-        Guess
+        {S.guess}
       </button>
     </form>
   );

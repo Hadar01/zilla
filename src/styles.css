@@ -543,6 +543,68 @@ footer {
   }
 }
 
+/* Stats */
+
+.stats h3 {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.numbers dd {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.bars li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bars .label {
+  width: 1em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.bars .bar {
+  min-width: 2em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--border);
+  color: var(--bg);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars .bar.today {
+  background: var(--good);
+}
+
 /* Toast */
 
 .toast {

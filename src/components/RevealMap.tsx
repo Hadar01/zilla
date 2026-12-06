@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadMap, type MapFile, type Shape } from '../lib/data';
+import { S } from '../strings';
 
 interface Props {
   shape: Shape;
@@ -21,7 +22,7 @@ export function RevealMap({ shape, stateId, label }: Props) {
   const [tx, ty, s] = shape.m;
   const state = map.states.find((st) => st.id === stateId);
   return (
-    <svg className="map" viewBox={`0 0 ${map.w} ${map.h}`} role="img" aria-label={`Map of India with ${label} highlighted`}>
+    <svg className="map" viewBox={`0 0 ${map.w} ${map.h}`} role="img" aria-label={S.mapLabel(label)}>
       <path className="land" d={map.outline} />
       {state && <path className="answer-state" d={state.path} />}
       <path className="borders" d={map.states.map((st) => st.path).join('')} />

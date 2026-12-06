@@ -81,6 +81,8 @@ fs.writeFileSync(
 // One token per day from puzzle #1 (${LAUNCH_DATE}). A token is a salted hash of the
 // district id or state code (src/lib/token.ts), which is also the name of its shape file.
 
+export const START = '${LAUNCH_DATE}';
+
 ${lines.join('\n\n')}
 `,
 );

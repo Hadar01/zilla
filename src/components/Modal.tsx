@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { S } from '../strings';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div ref={dialog} tabIndex={-1} className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2 id={titleId}>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={onClose}>
+          <button className="icon" aria-label={S.close} onClick={onClose}>
             ×
           </button>
         </header>

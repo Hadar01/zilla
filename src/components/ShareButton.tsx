@@ -1,17 +1,18 @@
 import { share, shareText, type ShareInput } from '../lib/share';
+import { S } from '../strings';
 
 export function ShareButton({ result, toast }: { result: ShareInput; toast: (message: string) => void }) {
   const text = shareText(result);
   const onClick = async () => {
     const outcome = await share(text);
-    if (outcome === 'copied') toast('Copied! Paste it in WhatsApp');
-    else if (outcome === 'failed') toast("Couldn't copy. Long-press the grid to copy it.");
+    if (outcome === 'copied') toast(S.copied);
+    else if (outcome === 'failed') toast(S.copyFailed);
   };
   return (
     <div className="share">
-      <pre aria-label="Your result to share">{text}</pre>
+      <pre aria-label={S.shareLabel}>{text}</pre>
       <button className="primary" onClick={onClick}>
-        Share
+        {S.share}
       </button>
     </div>
   );

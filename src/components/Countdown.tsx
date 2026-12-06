@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatCountdown, msUntilNextPuzzle } from '../lib/time';
+import { S } from '../strings';
 
 export function Countdown() {
   const [now, setNow] = useState(() => Date.now());
@@ -9,9 +10,9 @@ export function Countdown() {
   }, []);
   return (
     <p className="countdown">
-      Next one in <time>{formatCountdown(msUntilNextPuzzle(now))}</time>
+      {S.nextIn} <time>{formatCountdown(msUntilNextPuzzle(now))}</time>
       <br />
-      <span className="muted">Kal phir milte hain!</span>
+      <span className="muted">{S.seeYou}</span>
     </p>
   );
 }

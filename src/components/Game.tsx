@@ -10,6 +10,7 @@ import { GuessInput } from './GuessInput';
 import { GuessRows } from './GuessRows';
 import { RevealMap } from './RevealMap';
 import { Silhouette } from './Silhouette';
+import { S } from '../strings';
 
 export interface GameResult {
   kind: Kind;
@@ -42,8 +43,6 @@ interface Props {
   /** Rendered in the result panel, e.g. the share button. */
   renderShare?: (result: GameResult) => ReactNode;
 }
-
-const WIN_LINES = ['Ek dum perfect!', 'Shabash!', 'Bahut badhiya!', 'Well played!', 'Phew, got it!', 'Just made it!'];
 
 function restore(saveKey: string | null, puzzle: number | null): Saved {
   const empty = { n: puzzle ?? 0, guesses: [], hint: false };
@@ -95,7 +94,7 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   const onGuess = (place: Place): boolean => {
     if (!answer || !catalog || status !== 'playing') return false;
     if (guesses.includes(place.id)) {
-      toast('Already guessed');
+      toast(S.alreadyGuessed);
       return false;
     }
     const next = [...guesses, place.id];
@@ -120,13 +119,12 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   }, [justFinished]);
 
   if (shapeFailed || (catalog && !answer)) {
-    return <p className="error">Today's shape didn't load. Check your connection and reload the page.</p>;
+    return <p className="error">{S.shapeFailed}</p>;
   }
 
-  const thing = kind === 'district' ? 'district' : 'state or UT';
   return (
     <div className="game">
-      <Silhouette path={shape?.p ?? null} label={`Outline of the mystery ${thing}`} />
+      <Silhouette path={shape?.p ?? null} label={S.outline(kind)} />
       <GuessRows rows={rows} max={MAX_GUESSES} kind={kind} />
 
       {status === 'playing' ? (
@@ -134,18 +132,18 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
           <GuessInput searcher={searcher} kind={kind} onGuess={onGuess} onError={toast} />
           {hint && answer ? (
             <p className="hint-text">
-              Hint: it's in <b>{answer.groupName}</b>
+              {S.hintText} <b>{answer.groupName}</b>
             </p>
           ) : (
             <button className="link" onClick={() => setHint(true)} disabled={!answer}>
-              💡 Hint: show the {kind === 'district' ? 'state' : 'region'}
+              {S.hintButton(kind)}
             </button>
           )}
         </div>
       ) : (
         answer && (
           <section className="result" aria-live="polite" ref={resultRef}>
-            <p className="verdict">{status === 'won' ? WIN_LINES[rows.length - 1] : 'Arre! Not this time.'}</p>
+            <p className="verdict">{status === 'won' ? S.winLines[rows.length - 1] : S.lost}</p>
             <h2>
               {answer.name}
               {kind === 'district' && <span className="muted">, {answer.groupName}</span>}
@@ -153,12 +151,12 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
             {renderShare?.(result)}
             {puzzle === null && (
               <button className="primary" onClick={onNext}>
-                Next {thing}
+                {S.next(kind)}
               </button>
             )}
             {shape && <RevealMap shape={shape} stateId={kind === 'district' ? answer.group : answer.id} label={answer.name} />}
             <a href={wikiUrl(answer.wiki)} target="_blank" rel="noopener noreferrer">
-              About {answer.name} on Wikipedia ↗
+              {S.wiki(answer.name)}
             </a>
             {puzzle !== null && <Countdown />}
           </section>
