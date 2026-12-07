@@ -43,7 +43,7 @@ async function get(url: string, binary = false): Promise<Buffer> {
   const file = path.join(CACHE, binary ? 'img' : 'api', hash(url) + (binary ? '.bin' : '.json'));
   if (fs.existsSync(file) && (binary || !refresh)) return fs.readFileSync(file);
   for (let attempt = 0; ; attempt++) {
-    await sleep(binary ? 250 : 600);
+    await sleep(binary ? 1000 : 600);
     let res: Response;
     try {
       res = await fetch(url, { headers: { 'user-agent': UA } });
@@ -58,10 +58,11 @@ async function get(url: string, binary = false): Promise<Buffer> {
       fs.writeFileSync(file, buf);
       return buf;
     }
-    if ((res.status === 429 || res.status >= 500) && attempt < 6) {
-      const wait = Number(res.headers.get('retry-after')) || 10 * 2 ** attempt;
-      console.warn(`  HTTP ${res.status}, waiting ${wait}s`);
-      await sleep(Math.min(wait, 120) * 1000);
+    if ((res.status === 429 || res.status >= 500) && attempt < 12) {
+      // Wikimedia rate-limits by IP; retrying before Retry-After only extends the block.
+      const wait = Math.min(Number(res.headers.get('retry-after')) || 10 * 2 ** attempt, 1200) + 2;
+      console.warn(`  HTTP ${res.status} from ${new URL(url).host}, waiting ${wait}s`);
+      await sleep(wait * 1000);
       continue;
     }
     throw new Error(`${res.status} ${url}`);

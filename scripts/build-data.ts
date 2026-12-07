@@ -210,6 +210,7 @@ async function main() {
       daily: reasons.length === 0,
       m: boxToMap(sil.bb, sil.scale, sil.off),
       // Build-only fields, removed before writing:
+      _wiki: o.wiki,
       _key: key,
       _st: st,
       _reasons: reasons,
@@ -221,9 +222,9 @@ async function main() {
   // Wikipedia: "<Name> district", qualified by state when another district shares the name.
   const out = districts
     .sort((a, b) => a.stateCode.localeCompare(b.stateCode) || a.name.localeCompare(b.name))
-    .map(({ _key, _st, _reasons, _remarks, _soiName, ...d }) => ({
+    .map(({ _wiki, _key, _st, _reasons, _remarks, _soiName, ...d }) => ({
       ...d,
-      wiki: (nameCount.get(d.name.toLowerCase())! > 1 ? `${d.name} district, ${d.state}` : `${d.name} district`),
+      wiki: _wiki ?? (nameCount.get(d.name.toLowerCase())! > 1 ? `${d.name} district, ${d.state}` : `${d.name} district`),
     }));
 
   let maxDistKm = 0;

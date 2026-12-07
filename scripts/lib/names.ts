@@ -9,10 +9,12 @@
 //   always matches the shape.
 // - `alt` lists old names, other spellings and well-known short forms that should
 //   be accepted as guesses. The SoI spelling is added automatically when it differs.
+// - `wiki` is the English Wikipedia title, where it isn't "<name> district".
 
 export interface NameOverride {
   name?: string;
   alt?: string[];
+  wiki?: string;
 }
 
 export const NAME_OVERRIDES: Record<string, NameOverride> = {
@@ -24,6 +26,7 @@ export const NAME_OVERRIDES: Record<string, NameOverride> = {
   'AP|VIZIANAGARAM': { alt: ['Vizianagram'] },
   // Arunachal Pradesh
   'AR|PAPUMPARE': { name: 'Papum Pare' },
+  'AR|PAKKE KESSANG': { wiki: 'Pakke-Kessang district' },
   // Assam
   'AS|SIBSAGAR': { name: 'Sivasagar', alt: ['Sibsagar'] },
   'AS|MARIGAON': { name: 'Morigaon' },
@@ -44,7 +47,7 @@ export const NAME_OVERRIDES: Record<string, NameOverride> = {
   'CT|RAJ NANDGAON': { name: 'Rajnandgaon' },
   'CT|JANJGIR - CHAMPA': { name: 'Janjgir-Champa' },
   'CT|KABIRDHAM': { alt: ['Kawardha'] },
-  'CT|KOREA': { alt: ['Koriya'] },
+  'CT|KOREA': { alt: ['Koriya'], wiki: 'Koriya district' },
   'CT|BALODA BAZAR': { alt: ['Balodabazar', 'Baloda Bazar-Bhatapara'] },
   'CT|BALRAMPUR': { alt: ['Balrampur-Ramanujganj'] },
   'CT|SURGUJA': { alt: ['Sarguja'] },
@@ -91,12 +94,13 @@ export const NAME_OVERRIDES: Record<string, NameOverride> = {
   'JK|BARAMULA': { name: 'Baramulla' },
   'JK|PUNCH': { name: 'Poonch' },
   'JK|RAJAURI': { name: 'Rajouri' },
+  'JK|RIASI': { alt: ['Reasi'], wiki: 'Reasi district' },
   'JK|SHUPIYAN': { name: 'Shopian' },
   // Jharkhand
   'JH|KODARMA': { name: 'Koderma' },
   'JH|EAST SINGHBHUM': { alt: ['Purbi Singhbhum', 'Jamshedpur'] },
   'JH|WEST SINGHBHUM': { alt: ['Pashchimi Singhbhum'] },
-  'JH|SARAIKELA-KHARSAWAN': { alt: ['Seraikela Kharsawan', 'Saraikela'] },
+  'JH|SARAIKELA-KHARSAWAN': { alt: ['Seraikela Kharsawan', 'Saraikela'], wiki: 'Seraikela Kharsawan district' },
   'JH|PALAMU': { alt: ['Palamau'] },
   'JH|SAHIBGANJ': { alt: ['Sahebganj'] },
   'JH|HAZARIBAGH': { alt: ['Hazaribag'] },
@@ -234,7 +238,7 @@ export const NAME_OVERRIDES: Record<string, NameOverride> = {
   'TG|WARANGAL (URBAN)': { name: 'Warangal Urban', alt: ['Hanumakonda', 'Hanamkonda'] },
   'TG|WARANGAL (RURAL)': { name: 'Warangal Rural' },
   'TG|KUMURAM BHEEM': { alt: ['Komaram Bheem', 'Kumuram Bheem Asifabad', 'Asifabad'] },
-  'TG|JAYASHANKAR BHUPALAPALLY': { alt: ['Jayashankar Bhupalpally', 'Bhupalpally'] },
+  'TG|JAYASHANKAR BHUPALAPALLY': { alt: ['Jayashankar Bhupalpally', 'Bhupalpally'], wiki: 'Jayashankar Bhupalpally district' },
   'TG|JOGULAMBA GADWAL': { alt: ['Gadwal'] },
   'TG|MEDCHAL-MALKAJGIRI': { alt: ['Medchal', 'Malkajgiri'] },
   'TG|YADADRI BHUVANAGIRI': { alt: ['Yadadri', 'Bhongir'] },
@@ -244,6 +248,7 @@ export const NAME_OVERRIDES: Record<string, NameOverride> = {
   'TG|NAGARKURNOOL': { alt: ['Nagar Kurnool'] },
   // Tripura
   'TR|SEPAHIJALA': { alt: ['Sipahijala'] },
+  'TR|UNOKOTI': { alt: ['Unakoti'], wiki: 'Unakoti district' },
   // Uttar Pradesh
   'UP|GAZIPUR': { name: 'Ghazipur' },
   'UP|RAIBEARELI': { name: 'Rae Bareli', alt: ['Raebareli', 'Raibareli'] },
