@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DAILY, EASY } from '../data/schedule';
+import { DAILY, EASY, MONUMENT } from '../data/schedule';
 import { answerToken, scheduleFor } from './daily';
 import { generateSchedule, type PoolItem } from './schedule';
-import { shapeToken, stateToken } from './token';
+import { monumentToken, shapeToken, stateToken } from './token';
 
 // ---------- the generator, on small synthetic pools ----------
 
@@ -147,6 +147,30 @@ describe('shipped easy-mode schedule', () => {
     expectCycles(days.map((s) => s.id), ids(pool));
     expectWindow(days.map((s) => s.id), new Map(states.map((s) => [s.id, s.region])), 2);
     expect(days.some((s) => s.id === 'LA')).toBe(false);
+  });
+});
+
+describe('shipped monument schedule', () => {
+  const built: Record<string, { daily: boolean }> = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../data/monuments-built.json'), 'utf8'));
+  const monuments: { id: string; st: string }[] = read('monuments.json').monuments;
+  const byMonToken = new Map(monuments.map((m) => [monumentToken(m.id), m]));
+  const days = MONUMENT.split(' ').map((t) => byMonToken.get(t)!);
+  const pool = monuments.filter((m) => built[m.id].daily);
+
+  it('covers three years with known monuments that have a photo and a clue file', () => {
+    expect(days.length).toBeGreaterThanOrEqual(1096);
+    expect(days.every(Boolean)).toBe(true);
+    for (const t of new Set(MONUMENT.split(' '))) {
+      expect(fs.existsSync(path.join(DATA, 'm', `${t}.webp`))).toBe(true);
+      expect(fs.existsSync(path.join(DATA, 'm', `${t}.json`))).toBe(true);
+    }
+  });
+
+  it('uses every daily monument once per cycle, never one out of the pool, never a state twice in 3 days', () => {
+    expect(new Set(days.slice(0, pool.length).map((m) => m.id))).toEqual(ids(pool));
+    expectCycles(days.map((m) => m.id), ids(pool));
+    expect(days.every((m) => built[m.id].daily)).toBe(true);
+    expectWindow(days.map((m) => m.id), new Map(monuments.map((m) => [m.id, m.st])), 3);
   });
 });
 

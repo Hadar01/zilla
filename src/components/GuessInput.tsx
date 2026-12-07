@@ -57,7 +57,7 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
     const b = searcher.browse(text);
     const only = b?.places.length ? b.places : searcher.suggest(text, 2).map((s) => s.place);
     if (only.length === 1) guess(only[0]);
-    else if (b?.places.length) onError(S.pickInState(b.group.name));
+    else if (b?.places.length) onError(S.pickInState(kind, b.group.name));
     else onError(text.trim() ? S.notInList(kind) : S.typeFirst(kind));
   };
 
@@ -81,10 +81,10 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
   return (
     <form className="guess" onSubmit={submit} autoComplete="off">
       {showList && (
-        <ul className="suggestions" id={listId} role="listbox" aria-label={group ? S.inState(group.name, suggestions.length) : S.suggestions}>
+        <ul className="suggestions" id={listId} role="listbox" aria-label={group ? S.inState(kind, group.name, suggestions.length) : S.suggestions}>
           {group && (
             <li className="group-head" aria-hidden="true">
-              {S.inState(group.name, suggestions.length)}
+              {S.inState(kind, group.name, suggestions.length)}
             </li>
           )}
           {suggestions.map((s, i) => (
@@ -98,7 +98,7 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
               onClick={() => choose(s)}
             >
               <span>{s.place.label}</span>
-              <small>{[s.matched, !group && kind === 'district' && s.place.label === s.place.name ? s.place.groupName : null].filter(Boolean).join(' · ')}</small>
+              <small>{[s.matched, !group && kind !== 'state' && s.place.label === s.place.name ? s.place.groupName : null].filter(Boolean).join(' · ')}</small>
             </li>
           ))}
         </ul>

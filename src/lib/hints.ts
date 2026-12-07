@@ -2,11 +2,13 @@
 
 import type { Kind } from './places';
 
-export type HintKind = 'region' | 'photo' | 'state' | 'letter';
+export type HintKind = 'region' | 'photo' | 'state' | 'district' | 'letter';
 
 const LADDER: Record<Kind, HintKind[]> = {
   district: ['region', 'photo', 'state', 'letter'],
   state: ['region', 'photo', 'letter'],
+  // The photo is the puzzle itself; the district narrows it down after the state.
+  monument: ['region', 'state', 'district', 'letter'],
 };
 
 /** The hints on offer, in order. The photo is skipped when there isn't one. */

@@ -54,4 +54,10 @@ describe('shareText', () => {
     expect(text.split('\n')[0]).toBe('Zilla Easy #5 🇮🇳 X/6 💡💡');
     expect(text.split('\n').at(-1)).toBe('zilla.example.com/#easy');
   });
+
+  it('marks monument mode and links to it', () => {
+    const text = shareText({ kind: 'monument', puzzle: 9, won: true, hints: 0, rows: [row(70, '↗️'), win] }, SITE);
+    expect(text.split('\n')[0]).toBe('Zilla Monument #9 🇮🇳 2/6');
+    expect(text.split('\n').at(-1)).toBe('zilla.example.com/#monument');
+  });
 });

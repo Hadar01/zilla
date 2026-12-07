@@ -20,14 +20,17 @@ export function squares(proximity: number): string {
   return '🟩'.repeat(green) + '🟨'.repeat(yellow) + '⬛'.repeat(5 - green - yellow);
 }
 
-/** "ryuk.live", or "ryuk.live/#easy" for easy mode. */
+const HASH: Record<Kind, string> = { district: '', state: '/#easy', monument: '/#monument' };
+const TITLE: Record<Kind, string> = { district: 'Zilla', state: 'Zilla Easy', monument: 'Zilla Monument' };
+
+/** "ryuk.live", or "ryuk.live/#easy" for easy mode, "ryuk.live/#monument" for monuments. */
 export function shareLink(kind: Kind, site: string = SITE_URL): string {
   const host = site.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  return kind === 'state' ? `${host}/#easy` : host;
+  return host + HASH[kind];
 }
 
 export function shareText(r: ShareInput, site: string = SITE_URL): string {
-  const title = r.kind === 'state' ? `Zilla Easy #${r.puzzle}` : `Zilla #${r.puzzle}`;
+  const title = `${TITLE[r.kind]} #${r.puzzle}`;
   const score = `${r.won ? r.rows.length : 'X'}/${MAX_GUESSES}${r.hints > 0 ? ' ' + '💡'.repeat(r.hints) : ''}`;
   const grid = r.rows.map((f) => squares(f.proximity) + (f.correct ? '🎉' : f.arrow));
   return [`${title} 🇮🇳 ${score}`, ...grid, shareLink(r.kind, site)].join('\n');

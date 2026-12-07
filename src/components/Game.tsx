@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MAX_GUESSES } from '../config';
-import { loadShape, photoUrl, type Shape } from '../lib/data';
+import { loadMonumentClue, loadShape, photoUrl, type MonumentClue, type Shape } from '../lib/data';
 import { feedback, gameStatus, type Feedback, type Status } from '../lib/game';
 import { hintLadder, letterPattern, MAX_HINTS, type HintKind } from '../lib/hints';
 import { wikiUrl, type Catalog, type Kind, type Place } from '../lib/places';
 import { createSearcher } from '../lib/search';
+import { shapeToken } from '../lib/token';
 import { readJSON, writeJSON } from '../lib/storage';
 import { Countdown } from './Countdown';
 import { GuessInput } from './GuessInput';
@@ -12,6 +13,7 @@ import { GuessRows } from './GuessRows';
 import { Photo } from './Photo';
 import { RevealMap } from './RevealMap';
 import { Silhouette } from './Silhouette';
+import { ZoomPhoto } from './ZoomPhoto';
 import { S } from '../strings';
 
 export interface GameResult {
@@ -62,20 +64,23 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   const [guesses, setGuesses] = useState<string[]>(initial.guesses);
   const [hints, setHints] = useState(initial.hints);
   const [shape, setShape] = useState<Shape | null>(null);
+  /** Monument mode: the photo's credit and focal point (there is no shape). */
+  const [clue, setClue] = useState<MonumentClue | null>(null);
   const [shapeFailed, setShapeFailed] = useState(false);
+  /** Monument mode: the district's outline, for the map after the game. */
+  const [revealShape, setRevealShape] = useState<Shape | null>(null);
   const [justFinished, setJustFinished] = useState(false);
   const resultRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let live = true;
-    loadShape(answerToken).then(
-      (s) => live && setShape(s),
-      () => live && setShapeFailed(true),
-    );
+    const fail = () => live && setShapeFailed(true);
+    if (kind === 'monument') loadMonumentClue(answerToken).then((c) => live && setClue(c), fail);
+    else loadShape(answerToken).then((s) => live && setShape(s), fail);
     return () => {
       live = false;
     };
-  }, [answerToken]);
+  }, [kind, answerToken]);
 
   // Fetch the photo once the page has settled, so the photo hint shows at once.
   useEffect(() => {
@@ -105,7 +110,22 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   const status: Status = answer ? gameStatus(guesses, answer.id, MAX_GUESSES) : 'playing';
   const result: GameResult = { kind, puzzle, won: status === 'won', rows, hints };
   // Known once the shape has loaded: it says whether there is a photo.
-  const ladder = shape ? hintLadder(kind, shape.ph !== undefined) : [];
+  const ready = kind === 'monument' ? clue !== null : shape !== null;
+  const ladder = ready ? hintLadder(kind, shape?.ph !== undefined) : [];
+
+  // The monument's district on the map, once the game is over.
+  const revealDistrict = status !== 'playing' ? answer?.district?.id : undefined;
+  useEffect(() => {
+    if (!revealDistrict) return;
+    let live = true;
+    loadShape(shapeToken(revealDistrict)).then(
+      (s) => live && setRevealShape(s),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [revealDistrict]);
   const nextHint: HintKind | undefined = ladder[hints];
 
   const onGuess = (place: Place): boolean => {
@@ -136,12 +156,20 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
   }, [justFinished]);
 
   if (shapeFailed || (catalog && !answer)) {
-    return <p className="error">{S.shapeFailed}</p>;
+    return <p className="error">{S.shapeFailed(kind)}</p>;
   }
 
   return (
     <div className="game">
-      <Silhouette path={shape?.p ?? null} label={S.outline(kind)} />
+      {kind === 'monument' ? (
+        clue && answer ? (
+          <ZoomPhoto token={answerToken} clue={clue} step={guesses.length} done={status !== 'playing'} name={answer.name} />
+        ) : (
+          <div className="zoom loading" />
+        )
+      ) : (
+        <Silhouette path={shape?.p ?? null} label={S.outline(kind)} />
+      )}
       <GuessRows rows={rows} max={MAX_GUESSES} kind={kind} />
 
       {status === 'playing' ? (
@@ -158,6 +186,7 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
                       <span className="label">{S.hintLabel[h]}</span>{' '}
                       {h === 'region' && <b>{answer.region}</b>}
                       {h === 'state' && <b>{answer.groupName}</b>}
+                      {h === 'district' && <b>{answer.district?.name}</b>}
                       {h === 'letter' && (
                         <b className="letters" aria-label={S.letterLabel(answer.name)}>
                           {letterPattern(answer.name)
@@ -186,6 +215,11 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
             <h2>
               {answer.name}
               {kind === 'district' && <span className="muted">, {answer.groupName}</span>}
+              {kind === 'monument' && (
+                <span className="muted">
+                  , {answer.district?.name}, {answer.groupName}
+                </span>
+              )}
             </h2>
             {renderShare?.(result)}
             {puzzle === null && (
@@ -194,6 +228,7 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
               </button>
             )}
             {shape && <RevealMap shape={shape} stateId={kind === 'district' ? answer.group : answer.id} label={answer.name} />}
+            {revealShape && <RevealMap shape={revealShape} stateId={answer.group} label={answer.district?.name ?? answer.name} />}
             {shape?.ph && <Photo token={answerToken} credit={shape.ph} alt={S.photoOf(answer.name)} showSource />}
             <a href={wikiUrl(answer.wiki)} target="_blank" rel="noopener noreferrer">
               {S.wiki(answer.name)}

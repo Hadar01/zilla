@@ -8,33 +8,36 @@
 import type { HintKind } from './lib/hints';
 import type { Kind } from './lib/places';
 
-const noun = (kind: Kind) => (kind === 'district' ? 'district' : 'state or UT');
+const noun = (kind: Kind) => ({ district: 'district', state: 'state or UT', monument: 'monument' })[kind];
 
 export const en = {
-  tabs: { daily: 'Daily', easy: 'Easy', practice: 'Practice' },
+  tabs: { daily: 'Daily', easy: 'Easy', monument: 'Monument', practice: 'Practice' },
   subtitle: {
     daily: (n: number) => `#${n} · Guess the district`,
     easy: (n: number) => `Easy #${n} · Guess the state or UT`,
+    monument: (n: number) => `Monument #${n} · Where is this?`,
     practice: 'Practice · Guess the district',
   },
   credit: 'District boundaries: Survey of India',
+  photoCredit: 'Photos: Wikimedia Commons',
   help: 'How to play',
   stats: 'Statistics',
   close: 'Close',
   loadFailed: "Couldn't load the district list.",
-  shapeFailed: "Today's shape didn't load. Check your connection and reload the page.",
+  shapeFailed: (kind: Kind) =>
+    `Today's ${kind === 'monument' ? 'photo' : 'shape'} didn't load. Check your connection and reload the page.`,
   retry: 'Try again',
   notToScale: 'Not to scale',
   outline: (kind: Kind) => `Outline of the mystery ${noun(kind)}`,
   guessesLabel: 'Your guesses',
-  badge: (kind: Kind) => (kind === 'district' ? 'Same state' : 'Same region'),
+  badge: (kind: Kind) => (kind === 'state' ? 'Same region' : 'Same state'),
   go: (direction: string) => `go ${direction}`,
   correct: 'correct',
   directions: {
     '⬆️': 'north', '↗️': 'north-east', '➡️': 'east', '↘️': 'south-east',
     '⬇️': 'south', '↙️': 'south-west', '⬅️': 'west', '↖️': 'north-west',
   } as Record<string, string>,
-  placeholder: (kind: Kind) => (kind === 'district' ? 'Type a district or state…' : 'Type a state…'),
+  placeholder: (kind: Kind) => (kind === 'state' ? 'Type a state…' : `Type a ${noun(kind)} or state…`),
   loadingNames: 'Loading names…',
   inputLabel: (kind: Kind) => `Your guess: a ${noun(kind)}`,
   suggestions: 'Suggestions',
@@ -42,12 +45,13 @@ export const en = {
   ambiguous: 'More than one has that name. Pick one from the list.',
   notInList: (kind: Kind) => `Not in the list. Pick a ${noun(kind)} from the suggestions.`,
   typeFirst: (kind: Kind) => `Type a ${noun(kind)} first.`,
-  inState: (state: string, n: number) => `${n === 1 ? 'District' : 'Districts'} in ${state} (${n})`,
-  pickInState: (state: string) => `${state} is a state. Pick one of its districts from the list.`,
+  inState: (kind: Kind, state: string, n: number) =>
+    `${kind === 'monument' ? 'Monument' : 'District'}${n === 1 ? '' : 's'} in ${state} (${n})`,
+  pickInState: (kind: Kind, state: string) => `${state} is a state. Pick one of its ${noun(kind)}s from the list.`,
   alreadyGuessed: 'Already guessed',
   hintButton: (next: HintKind, n: number, total: number) =>
-    `💡 Hint ${n} of ${total}: ${{ region: 'the region', photo: 'a photo', state: 'the state', letter: 'the first letter' }[next]}`,
-  hintLabel: { region: 'Region', state: 'State', letter: 'Name' },
+    `💡 Hint ${n} of ${total}: ${{ region: 'the region', photo: 'a photo', state: 'the state', district: 'the district', letter: 'the first letter' }[next]}`,
+  hintLabel: { region: 'Region', state: 'State', district: 'District', letter: 'Name' },
   letterLabel: (name: string) =>
     `Starts with ${name.trim()[0].toUpperCase()}, ${name.replace(/[^\p{L}\p{N}]/gu, '').length} letters`,
   photoAlt: (kind: Kind) => `Photo hint: a place in the mystery ${noun(kind)}`,
@@ -56,6 +60,9 @@ export const en = {
   cropped: 'cropped',
   photoSource: 'source',
   photoFailed: "The photo didn't load.",
+  zoomAlt: 'A close-up from a photo of the mystery monument',
+  zoomFull: (name: string) => `A photo of ${name}`,
+  zoomLevel: (scale: number) => (scale > 1 ? `Zoomed in ${scale}×. Each wrong guess zooms out.` : 'The whole photo'),
   winLines: ['Ek dum perfect!', 'Shabash!', 'Bahut badhiya!', 'Well played!', 'Phew, got it!', 'Just made it!'],
   lost: 'Arre! Not this time.',
   wiki: (name: string) => `About ${name} on Wikipedia ↗`,
@@ -68,7 +75,7 @@ export const en = {
   copied: 'Copied! Paste it in WhatsApp',
   copyFailed: "Couldn't copy. Long-press the grid to copy it.",
   solved: (pct: number) => `${pct}% of players got it today`,
-  statsTitle: (kind: Kind) => (kind === 'district' ? 'Statistics · Daily' : 'Statistics · Easy'),
+  statsTitle: (kind: Kind) => `Statistics · ${{ district: 'Daily', state: 'Easy', monument: 'Monument' }[kind]}`,
   played: 'Played',
   winPct: 'Win %',
   streak: 'Streak',

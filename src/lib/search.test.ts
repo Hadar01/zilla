@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildCatalogs, type IndexFile } from './places';
+import { buildCatalogs, type IndexFile, type MonumentFile } from './places';
 import { createSearcher, editDistance, squash } from './search';
 
 const ix: IndexFile = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/index.json'), 'utf8'));
-const { district, state } = buildCatalogs(ix);
+const mon: MonumentFile = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/monuments.json'), 'utf8'));
+const { district, state, monument } = buildCatalogs(ix, mon);
 const search = createSearcher(district.places, district.groups);
 const states = createSearcher(state.places);
+const monuments = createSearcher(monument.places, monument.groups);
 
 const labels = (q: string, n = 8) => search.suggest(q, n).map((s) => s.place.label);
 const top = (q: string) => search.suggest(q)[0]?.place.label;
@@ -151,5 +153,33 @@ describe('easy mode (states)', () => {
     expect(states.suggest('Chattisgarh')[0].place.name).toBe('Chhattisgarh');
     const r = states.resolve('J&K');
     expect(r !== 'ambiguous' && r?.name).toBe('Jammu and Kashmir');
+  });
+});
+
+describe('monument mode', () => {
+  const name = (q: string) => monuments.suggest(q)[0]?.place.name;
+
+  it('matches names, other names and slips', () => {
+    expect(name('Taj')).toBe('Taj Mahal');
+    expect(name('Qutub Minar')).toBe('Qutb Minar');
+    expect(name('Kala Pani')).toBe('Cellular Jail');
+    expect(name('Charminar')).toBe('Charminar');
+    expect(name('Hawa Mahel')).toBe('Hawa Mahal');
+  });
+
+  it('lists a state\'s monuments and knows where each is', () => {
+    const b = monuments.browse('Rajasthan')!;
+    expect(b.group.name).toBe('Rajasthan');
+    expect(b.places.map((p) => p.name)).toContain('Hawa Mahal');
+    expect(b.places.every((p) => p.group === 'RJ')).toBe(true);
+    const taj = monument.places.find((p) => p.name === 'Taj Mahal')!;
+    expect(taj.groupName).toBe('Uttar Pradesh');
+    expect(taj.district?.name).toBe('Agra');
+  });
+
+  it('gives every monument a district and a distinct name', () => {
+    expect(monument.places.length).toBe(mon.monuments.length);
+    expect(monument.places.every((p) => p.district)).toBe(true);
+    expect(new Set(monument.places.map((p) => p.name.toLowerCase())).size).toBe(monument.places.length);
   });
 });

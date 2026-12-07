@@ -15,87 +15,24 @@
 //         data/photos.json             the source and credit of each photo (committed)
 //         public/data/s/<token>.json   gets a `ph` credit field (build-data.ts also adds it)
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { photoCredit, type PhotoEntry } from './lib/photos.ts';
+import { claimValues, createClient, credit, fileInfo, thumbUrl, unusable, type Claim, type FileInfo } from './lib/wikimedia.ts';
 import { shapeToken, stateToken } from '../src/lib/token.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CACHE = path.join(ROOT, 'data/.cache/photos');
 const OVERRIDES = path.join(ROOT, 'data/photo-overrides.json');
 const MANIFEST = path.join(ROOT, 'data/photos.json');
 const OUT_DIR = path.join(ROOT, 'public/data/p');
 const SHAPES = path.join(ROOT, 'public/data/s');
-const UA = 'ZillaDataBuild/1.0 (static site build; one-off batch)';
 const W = 640;
 const H = 480;
-const refresh = process.argv.includes('--refresh');
 
+const client = createClient(path.join(ROOT, 'data/.cache/photos'), process.argv.includes('--refresh'));
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data', f), 'utf8'));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-const hash = (s: string) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
-
-/** GET with polite pacing and retries on 429/5xx. Images are cached on disk. */
-async function get(url: string, binary = false): Promise<Buffer> {
-  const file = path.join(CACHE, 'img', hash(url) + '.bin');
-  if (binary && fs.existsSync(file)) return fs.readFileSync(file);
-  for (let attempt = 0; ; attempt++) {
-    await sleep(binary ? 1000 : 600);
-    let res: Response;
-    try {
-      res = await fetch(url, { headers: { 'user-agent': UA } });
-    } catch (e) {
-      if (attempt >= 5) throw e;
-      await sleep(5000 * (attempt + 1));
-      continue;
-    }
-    if (res.ok) {
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (binary) {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, buf);
-      }
-      return buf;
-    }
-    if ((res.status === 429 || res.status >= 500) && attempt < 12) {
-      // Wikimedia rate-limits by IP; retrying before Retry-After only extends the block.
-      const wait = Math.min(Number(res.headers.get('retry-after')) || 10 * 2 ** attempt, 1200) + 2;
-      console.warn(`  HTTP ${res.status} from ${new URL(url).host}, waiting ${wait}s`);
-      await sleep(wait * 1000);
-      continue;
-    }
-    throw new Error(`${res.status} ${url}`);
-  }
-}
-const api = async (base: string, params: Record<string, string>) =>
-  JSON.parse((await get(`${base}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`)).toString('utf8'));
-
-// --- Lookup cache ---------------------------------------------------------------------------
-// One entry per title or id (null = doesn't exist), so a rerun only asks about what changed.
-
-interface Article { qid?: string; image?: string }
-interface Entity { images: string[]; capitals: string[] }
-interface FileInfo { title: string; pageid: number; mime: string; width: number; height: number; thumb: string; meta: Record<string, { value: string }> }
-interface Lookup { articles: Record<string, Article | null>; entities: Record<string, Entity | null>; files: Record<string, FileInfo | null> }
-
-const LOOKUP = path.join(CACHE, 'lookup.json');
-const lookup: Lookup = !refresh && fs.existsSync(LOOKUP) ? JSON.parse(fs.readFileSync(LOOKUP, 'utf8')) : { articles: {}, entities: {}, files: {} };
-
-/** Fills `section` for every key it lacks, 50 at a time, and returns the entries for `keys`. */
-async function cached<T>(section: Record<string, T | null>, keys: string[], fetchBatch: (batch: string[]) => Promise<Map<string, T>>) {
-  const missing = [...new Set(keys)].filter((k) => !(k in section)).sort();
-  for (const batch of chunks(missing, 50)) {
-    const got = await fetchBatch(batch);
-    for (const k of batch) section[k] = got.get(k) ?? null;
-    fs.mkdirSync(CACHE, { recursive: true });
-    fs.writeFileSync(LOOKUP, JSON.stringify(lookup));
-  }
-  return new Map(keys.flatMap((k) => (section[k] ? [[k, section[k]!] as const] : [])));
-}
 
 // --- Places ---------------------------------------------------------------------------------
 
@@ -115,11 +52,14 @@ const norm = (file: string) => (file.startsWith('File:') ? file : `File:${file}`
 
 // --- Candidates -----------------------------------------------------------------------------
 
+interface Article { qid?: string; image?: string }
+interface Entity { images: string[]; capitals: string[] }
+
 /** Wikipedia title -> Wikidata id and lead image. */
 const articles = (titles: string[]) =>
-  cached(lookup.articles, titles, async (batch) => {
+  client.cached<Article>('articles', titles, async (batch) => {
     const out = new Map<string, Article>();
-    const r = await api('https://en.wikipedia.org/w/api.php', {
+    const r = await client.api('https://en.wikipedia.org/w/api.php', {
       action: 'query', titles: batch.join('|'), redirects: '1', prop: 'pageprops|pageimages', ppprop: 'wikibase_item', piprop: 'name',
     });
     const follow = new Map<string, string>();
@@ -136,18 +76,11 @@ const articles = (titles: string[]) =>
     return out;
   });
 
-interface Claim { mainsnak: { datavalue?: { value: unknown } }; rank: string }
-const claimValues = (claims: Record<string, Claim[]> | undefined, prop: string) =>
-  (claims?.[prop] ?? [])
-    .filter((c) => c.rank !== 'deprecated' && c.mainsnak.datavalue)
-    .sort((a, b) => Number(b.rank === 'preferred') - Number(a.rank === 'preferred'))
-    .map((c) => c.mainsnak.datavalue!.value);
-
 /** Wikidata id -> images (P18) and capital/headquarters ids (P36). */
 const entities = (qids: string[]) =>
-  cached(lookup.entities, qids, async (batch) => {
+  client.cached<Entity>('entities', qids, async (batch) => {
     const out = new Map<string, Entity>();
-    const r = await api('https://www.wikidata.org/w/api.php', { action: 'wbgetentities', ids: batch.join('|'), props: 'claims' });
+    const r = await client.api('https://www.wikidata.org/w/api.php', { action: 'wbgetentities', ids: batch.join('|'), props: 'claims' });
     for (const [qid, e] of Object.entries(r.entities as Record<string, { claims?: Record<string, Claim[]>; missing?: string }>)) {
       if (e.missing !== undefined) continue;
       out.set(qid, {
@@ -158,60 +91,8 @@ const entities = (qids: string[]) =>
     return out;
   });
 
-/** Commons file metadata, with a thumbnail URL about 960 px wide. */
-const fileInfo = (titles: string[]) =>
-  cached(lookup.files, titles, async (batch) => {
-    const out = new Map<string, FileInfo>();
-    const r = await api('https://commons.wikimedia.org/w/api.php', {
-      action: 'query', titles: batch.join('|'), prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '960',
-      iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|Credit|Restrictions|AttributionRequired', iiextmetadatalanguage: 'en',
-    });
-    const follow = new Map<string, string>();
-    for (const n of r.query.normalized ?? []) follow.set(n.from, n.to);
-    const pages = new Map<string, { pageid?: number; missing?: boolean; imageinfo?: { mime: string; width: number; height: number; thumburl?: string; url: string; extmetadata?: FileInfo['meta'] }[] }>(
-      r.query.pages.map((p: { title: string }) => [p.title, p]),
-    );
-    for (const t of batch) {
-      const p = pages.get(follow.get(t) ?? t);
-      const ii = p?.imageinfo?.[0];
-      if (!p || p.missing || !ii || !p.pageid) continue;
-      out.set(t, { title: follow.get(t) ?? t, pageid: p.pageid, mime: ii.mime, width: ii.width, height: ii.height, thumb: ii.thumburl ?? ii.url, meta: ii.extmetadata ?? {} });
-    }
-    return out;
-  });
-
-/**
- * For files under 960 px the API gives the original on upload.wikimedia.org, which rate-limits
- * scripts hard. Ask the thumbnail server for the standard 500 px size instead (it only serves
- * standard widths: 500, 960, ...).
- */
-function thumbUrl(url: string): string {
-  const u = new URL(url);
-  if (u.host !== 'upload.wikimedia.org') return url;
-  const m = u.pathname.match(/^\/wikipedia\/commons\/(\w\/\w\w)\/([^/]+)$/);
-  return m ? `https://thumb.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/500px-${m[2]}` : url;
-}
-
 const BAD_NAME = /\bmaps?\b|locator|location|\bISS\d|nasa|\bsat\b|geocover|\boli\b|from space|landsat|sentinel|modis|\bLOC\b|administered|showing|satellite|topograph|\bflag\b|\bseal\b|emblem|logo|coat[ _]of[ _]arms|symbol|insignia|banner|sign[ _]?board|name[ _]?board|station|junction|\bstn\b|\bjn\b|screenshot/i;
-const FREE = /^(cc0|cc[ -]by(-sa)?[ -]\d|public domain|pd\b|pd-)/i;
-
-function why(f: FileInfo | undefined): string | null {
-  if (!f) return 'not on Commons';
-  if (f.mime !== 'image/jpeg') return f.mime;
-  if (BAD_NAME.test(f.title)) return 'name';
-  const lic = f.meta.LicenseShortName?.value ?? '';
-  if (!FREE.test(lic)) return `licence ${lic || '?'}`;
-  if (/insignia|trademark/i.test(f.meta.Restrictions?.value ?? '')) return 'restricted';
-  const ratio = f.width / f.height;
-  if (ratio > 2.2 || ratio < 0.6) return 'shape';
-  if (Math.min(f.width, (f.height * 4) / 3) < W * 0.75) return 'small';
-  return null;
-}
-
-const text = (html = '') =>
-  html.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-const shorten = (s: string, n = 70) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+const why = (f: FileInfo | undefined) => unusable(f, { minWidth: W * 0.75, badName: BAD_NAME });
 
 // --- Main -----------------------------------------------------------------------------------
 
@@ -242,7 +123,7 @@ async function main() {
       ].filter((c) => !skip.has(norm(c.file))),
     );
   }
-  const infos = await fileInfo([...candidates.values()].flat().map((c) => c.file.replace(/_/g, ' ')));
+  const infos = await fileInfo(client, 'files', [...candidates.values()].flat().map((c) => c.file.replace(/_/g, ' ')), 960);
 
   const manifest: Record<string, PhotoEntry> = {};
   const rejected = new Map<string, number>();
@@ -268,7 +149,7 @@ async function main() {
     let picked: { info: FileInfo; from: PhotoEntry['from'] } | undefined;
     for (const c of usable.get(p.id)!) {
       try {
-        const raw = await get(thumbUrl(c.info.thumb), true);
+        const raw = await client.get(thumbUrl(c.info.thumb), true);
         await sharp(raw)
           .rotate()
           .resize(W, H, { fit: 'cover', position: sharp.strategy.attention })
@@ -286,14 +167,7 @@ async function main() {
       continue;
     }
     const { info, from } = picked;
-    manifest[p.id] = {
-      file: info.title,
-      pageid: info.pageid,
-      author: shorten(text(info.meta.Artist?.value) || text(info.meta.Credit?.value) || 'Unknown author'),
-      license: info.meta.LicenseShortName?.value ?? '',
-      licenseUrl: info.meta.LicenseUrl?.value ?? '',
-      from,
-    };
+    manifest[p.id] = { ...credit(info), from };
     if (++done % 50 === 0) console.log(`  ${done} photos`);
   }
 

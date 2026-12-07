@@ -11,8 +11,8 @@ export interface PhotoEntry {
   author: string;
   license: string;
   licenseUrl: string;
-  /** Where the file was found: the place's own Wikidata item, its headquarters', its article, or an override. */
-  from: 'place' | 'hq' | 'article' | 'override';
+  /** Where the file was found: the place's own Wikidata item, its headquarters', its article, a Commons search, or an override. */
+  from: 'place' | 'hq' | 'article' | 'search' | 'override';
 }
 
 export const photoCredit = (e: PhotoEntry): PhotoCredit => ({

@@ -14,12 +14,14 @@ import { readJSON, writeJSON } from './lib/storage';
 import { puzzleNumber } from './lib/time';
 import { S } from './strings';
 
-type Tab = 'daily' | 'easy' | 'practice';
+type Tab = 'daily' | 'easy' | 'monument' | 'practice';
 const TABS: { id: Tab; hash: string }[] = [
   { id: 'daily', hash: '' },
   { id: 'easy', hash: '#easy' },
+  { id: 'monument', hash: '#monument' },
   { id: 'practice', hash: '#practice' },
 ];
+const KIND: Record<Tab, Kind> = { daily: 'district', easy: 'state', monument: 'monument', practice: 'district' };
 const tabFromHash = (): Tab => TABS.find((t) => t.hash && t.hash === window.location.hash)?.id ?? 'daily';
 
 const loadStats = (kind: Kind) => sanitizeStats(readJSON<unknown>(`stats:${kind}`, null));
@@ -50,7 +52,11 @@ export function App() {
   const [today, setToday] = useState(() => puzzleNumber());
   const [practiceToken, setPracticeToken] = useState<string | null>(null);
   const [practiceRound, setPracticeRound] = useState(0);
-  const [stats, setStats] = useState<Record<Kind, Stats>>(() => ({ district: loadStats('district'), state: loadStats('state') }));
+  const [stats, setStats] = useState<Record<Kind, Stats>>(() => ({
+    district: loadStats('district'),
+    state: loadStats('state'),
+    monument: loadStats('monument'),
+  }));
   const [modal, setModal] = useState<'help' | 'stats' | null>(() => (readJSON('seenHelp', false) ? null : 'help'));
   const [toastText, setToastText] = useState<string | null>(null);
 
@@ -112,7 +118,7 @@ export function App() {
     setModal(null);
   }, [modal]);
 
-  const kind: Kind = tab === 'easy' ? 'state' : 'district';
+  const kind = KIND[tab];
   const dailyToken = answerToken(kind, today);
 
   let game = null;
@@ -150,7 +156,7 @@ export function App() {
     );
   }
 
-  const subtitle = tab === 'daily' ? S.subtitle.daily(today) : tab === 'easy' ? S.subtitle.easy(today) : S.subtitle.practice;
+  const subtitle = tab === 'practice' ? S.subtitle.practice : S.subtitle[tab](today);
 
   return (
     <>
@@ -183,7 +189,7 @@ export function App() {
           game
         )}
       </main>
-      <footer>{S.credit}</footer>
+      <footer>{tab === 'monument' ? S.photoCredit : S.credit}</footer>
       {modal === 'help' && (
         <Modal title={S.help} onClose={closeModal}>
           <HowToPlay />

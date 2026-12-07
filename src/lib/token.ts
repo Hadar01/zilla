@@ -11,3 +11,6 @@ export const shapeToken = (id: string): string => fnv1a(`${SALT}:${id}`).toStrin
 
 /** Token for a state/UT code (easy mode). */
 export const stateToken = (code: string): string => shapeToken(`state:${code}`);
+
+/** Token for a monument's Wikidata id (monument mode). */
+export const monumentToken = (qid: string): string => shapeToken(`monument:${qid}`);

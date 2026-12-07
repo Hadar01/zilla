@@ -14,6 +14,7 @@
     "build-data": "tsx scripts/build-data.ts",
     "build-schedule": "tsx scripts/build-schedule.ts",
     "build-photos": "tsx scripts/build-photos.ts",
+    "build-monuments": "tsx scripts/build-monuments.ts",
     "deploy": "bash scripts/deploy.sh"
   },
   "engines": {

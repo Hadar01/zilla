@@ -10,6 +10,10 @@ describe('hintLadder', () => {
     expect(hintLadder('state', true)).toEqual(['region', 'photo', 'letter']);
   });
 
+  it('gives the district instead of a photo for monuments', () => {
+    expect(hintLadder('monument', false)).toEqual(['region', 'state', 'district', 'letter']);
+  });
+
   it('skips the photo when there is none', () => {
     expect(hintLadder('district', false)).toEqual(['region', 'state', 'letter']);
     expect(hintLadder('state', false)).toEqual(['region', 'letter']);

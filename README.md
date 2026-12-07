@@ -3,8 +3,9 @@
 A daily India geography puzzle. Everyone gets the same mystery district, shown only as a
 silhouette, and has 6 guesses to name it. Then they share a spoiler-free emoji grid.
 
-Also: **Easy** (a separate daily puzzle with states and UTs) and **Practice** (unlimited random
-districts, not counted in stats).
+Also: **Easy** (a separate daily puzzle with states and UTs), **Monument** (a daily photo of a
+famous monument, zoomed right in, that zooms out with each wrong guess) and **Practice**
+(unlimited random districts, not counted in stats).
 
 Stuck players can take up to four hints, each costing a 💡 in the share grid: the region, a
 photo from the district, the state, then the first letter.
@@ -33,6 +34,8 @@ npm run dev
 | `npm run build-schedule` | Regenerate the daily schedules in `src/data/schedule.ts` |
 | `npm run build-photos` | Pick and download a Commons photo per district and state (see DATA.md) |
 | `npx tsx scripts/photo-sheet.ts` | Contact sheet of every photo, for review |
+| `npm run build-monuments` | Monument list → locations, photos and credits from Wikidata/Commons (see DATA.md) |
+| `npx tsx scripts/monument-sheet.ts` | Contact sheet of every monument: first view and whole photo |
 | `npm run deploy` | Test, build and publish to the live site (see Hosting) |
 | `node scripts/build-images.mjs` | Redraw the link-preview image and home-screen icon (needs Playwright) |
 
@@ -78,11 +81,12 @@ the full URL including the path.
 
 - Puzzle #1 is `LAUNCH_DATE`. The puzzle changes at 00:00 IST for everyone, whatever their
   phone's timezone.
-- `src/data/schedule.ts` lists one answer per day for three years, for districts and for easy
-  mode. Answers are stored as salted hashes, not names (`src/lib/token.ts`).
+- `src/data/schedule.ts` lists one answer per day for three years, for districts, easy mode and
+  monuments. Answers are stored as salted hashes, not names (`src/lib/token.ts`).
 - Rules (checked by the tests): no district repeats until all 704 in the daily pool have been
   used; no state twice within 5 days; the same region rarely two days running; easy mode never
-  has the same region two days running.
+  has the same region two days running. Monuments: no state twice within 3 days, and the same
+  monument not again within 60 days across cycles.
 - After changing the data or `data/exclusions.json`, run `npm run build-data` then
   `npm run build-schedule`. Once the game has launched, the script keeps every puzzle up to
   tomorrow (IST) exactly as published and only regenerates later days. If nothing changed, the
@@ -96,7 +100,9 @@ the full URL including the path.
 See [DATA.md](DATA.md). In short: put the SoI file in `data/raw/`, run `npm run build-data`,
 review the silhouettes (`npx tsx scripts/review-sheet.ts --all`), commit `public/data/`, then
 run `npm run build-schedule`. Photos: `npm run build-photos`, then review them with
-`npx tsx scripts/photo-sheet.ts`.
+`npx tsx scripts/photo-sheet.ts`. Monuments: edit `data/monuments.json`, run
+`npm run build-monuments`, review with `npx tsx scripts/monument-sheet.ts`, then
+`npm run build-schedule`.
 
 ## How it loads fast
 
@@ -109,6 +115,8 @@ run `npm run build-schedule`. Photos: `npm run build-photos`, then review them w
   silhouette appears after about 1.9 s.
 - Today's photo (about 35 KB) is fetched 1.5 s after the silhouette has loaded, so the photo hint
   shows at once without slowing the first load.
+- On `#monument` the page preloads today's monument photo (about 140 KB) and its credit the same
+  way. The monument list (about 30 KB) loads with the district list.
 
 ## Code map
 
@@ -118,6 +126,7 @@ run `npm run build-schedule`. Photos: `npm run build-photos`, then review them w
 | `src/components/Game.tsx` | One game: silhouette, guesses, hints, result |
 | `src/lib/hints.ts` | Which hints are offered, in what order; the first-letter pattern |
 | `src/components/Photo.tsx` | A Commons photo with its credit |
+| `src/components/ZoomPhoto.tsx` | Monument mode: the zoomed photo, zooming out with each wrong guess |
 | `src/lib/search.ts` | Fuzzy autocomplete (spelling variants, typos, alternative names); typing a state lists its districts |
 | `src/lib/game.ts` | Distance, direction, proximity, same-state check |
 | `src/lib/share.ts` | Share text, share sheet / clipboard |
@@ -128,6 +137,8 @@ run `npm run build-schedule`. Photos: `npm run build-photos`, then review them w
 | `src/strings.ts` | All short UI text |
 | `scripts/build-data.ts` | SoI file → `public/data/` |
 | `scripts/build-photos.ts` | Wikidata/Commons → `public/data/p/` and `data/photos.json` |
+| `scripts/build-monuments.ts` | `data/monuments.json` → `public/data/monuments.json`, `public/data/m/` |
+| `scripts/lib/wikimedia.ts` | Rate-limited, cached access to the Wikipedia, Wikidata and Commons APIs |
 
 ## Phase 2 hooks (not built)
 

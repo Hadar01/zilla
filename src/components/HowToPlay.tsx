@@ -50,8 +50,9 @@ export function HowToPlay() {
         </li>
       </ul>
       <p>
-        <b>Easy</b> is a separate daily puzzle with states and UTs. <b>Practice</b> gives you as many districts as you like
-        and doesn't count in your stats.
+        <b>Easy</b> is a separate daily puzzle with states and UTs. <b>Monument</b> is another: a photo of a famous
+        monument, zoomed right in, that zooms out with every wrong guess. Its distances are from your guess to the
+        monument. <b>Practice</b> gives you as many districts as you like and doesn't count in your stats.
       </p>
       <p className="muted small">
         Shapes are enlarged to fill the box, so they are not to scale. Boundaries are from the Survey of India. Its

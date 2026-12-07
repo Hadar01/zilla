@@ -1,9 +1,9 @@
 // Turns public/data/index.json into the lists the game searches and scores.
 
 import type { LatLon } from './geo';
-import { shapeToken, stateToken } from './token';
+import { monumentToken, shapeToken, stateToken } from './token';
 
-export type Kind = 'district' | 'state';
+export type Kind = 'district' | 'state' | 'monument';
 
 export interface Place {
   id: string;
@@ -19,8 +19,10 @@ export interface Place {
   region: string;
   c: LatLon;
   wiki: string;
-  /** Name of the shape file, and what the schedule stores. */
+  /** Name of the shape file (or monument photo), and what the schedule stores. */
   token: string;
+  /** Monuments: the district they stand in. */
+  district?: { id: string; name: string };
 }
 
 export interface Catalog {
@@ -38,6 +40,12 @@ export interface IndexFile {
   maxStateDistKm: number;
   states: { id: string; name: string; short: string; region: string; c: LatLon; w?: string }[];
   districts: { id: string; name: string; st: string; c: LatLon; alt?: string[]; w?: string }[];
+}
+
+export interface MonumentFile {
+  maxDistKm: number;
+  /** id is the Wikidata id; d is the district id; w the Wikipedia title where it isn't the name. */
+  monuments: { id: string; name: string; alt?: string[]; st: string; d: string; c: LatLon; w?: string }[];
 }
 
 /** Other names people use for states/UTs. Misspellings are left to the fuzzy search. */
@@ -72,7 +80,7 @@ function catalog(kind: Kind, places: Place[], maxDistKm: number, groups: Place[]
   };
 }
 
-export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
+export function buildCatalogs(ix: IndexFile, mon: MonumentFile | null = null): Record<Kind, Catalog> {
   const stateInfo = new Map(ix.states.map((s) => [s.id, s]));
 
   // A name is shared if it is the name or an alternative name of more than one district.
@@ -109,9 +117,29 @@ export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
     token: stateToken(s.id),
   }));
 
+  const districtById = new Map(districts.map((d) => [d.id, d]));
+  const monuments = (mon?.monuments ?? []).map((m): Place => {
+    const st = stateInfo.get(m.st);
+    return {
+      id: m.id,
+      name: m.name,
+      label: m.name,
+      alt: m.alt ?? [],
+      group: m.st,
+      groupName: st?.name ?? m.st,
+      region: st ? REGION_NAMES[st.region] ?? st.region : '',
+      c: m.c,
+      wiki: m.w ?? m.name,
+      token: monumentToken(m.id),
+      district: { id: m.d, name: districtById.get(m.d)?.name ?? '' },
+    };
+  });
+
   return {
     district: catalog('district', districts, ix.maxDistKm, states),
     state: catalog('state', states, ix.maxStateDistKm),
+    // Typing a state lists its monuments, as it lists its districts.
+    monument: catalog('monument', monuments, mon?.maxDistKm ?? ix.maxDistKm, states),
   };
 }
 

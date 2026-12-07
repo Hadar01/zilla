@@ -192,3 +192,65 @@ Then run `npm run build-photos` again. API answers and downloads are cached in
 
 `build-data.ts` copies the credits from `data/photos.json` into the shape files it writes, so
 rebuilding the boundaries keeps the photos.
+
+## Monuments
+
+The Monument tab shows a photo of a well-known monument, zoomed in four times, and zooms out
+with each wrong guess.
+
+| | |
+|---|---|
+| List | `data/monuments.json`, made by hand: one entry per monument, by English Wikipedia title |
+| Script | `scripts/build-monuments.ts` (`npm run build-monuments`) |
+| Record | `data/monuments-built.json`: for each Wikidata id, the Commons file, author, licence, where the photo was found, how many Wikipedias have an article, and whether it is in the daily pool |
+| Output | `public/data/monuments.json` (names, other names, state, district, location), `public/data/m/<token>.webp` (1280 × 960) and `public/data/m/<token>.json` (credit and focal point) |
+
+For each entry the script looks up:
+
+- **Location**: the Wikidata item's coordinates (P625), or the Wikipedia article's if Wikidata has
+  none, or `"c": [lat, lon]` in the entry.
+- **State and district**: the Survey of India district the location falls in, using the same
+  boundaries as the rest of the game. Some monuments stand just off the coast, outside every
+  district polygon (Gateway of India, Vivekananda Rock Memorial). They get the district with the
+  nearest boundary point, if it is within 10 km.
+- **Photo**: the Wikidata image (P18), then the article's lead image, then the first usable result
+  of a Commons search for the title. A photo must be a JPEG at least 1000 px wide once cropped
+  to 4:3, at most 2.8 times as wide as it is tall, and under CC0, CC BY, CC BY-SA, public domain,
+  the Free Art Licence or India's Government Open Data Licence (the last two only ask for credit
+  and a link). File names that suggest a map, plan, painting, drawing, old print or interior are
+  passed over.
+- **How well known it is**: the number of Wikipedias with an article on it. Monuments with
+  fewer than 8 stay guessable but never come up as the daily answer; so do entries marked
+  `"pool": false`.
+- **Other names**: the entry's `alt`, the article title and Wikidata's English aliases (never
+  another monument's name), so the guess box finds "Amber Fort", "Harmandir Sahib" or "CST".
+
+Each photo is cropped to 4:3 around its most striking area and saved without metadata. The first,
+zoomed-in view (a quarter of the width) is centred on the window with the most fine detail that
+isn't leaves, grass or sky, leaning towards the middle of the photo, where the subject usually is.
+Name boards are fine detail too, so check the contact sheet for them; `"f": [x, y]` in an entry
+sets the focal point by hand. Credit works as for the
+district photos: author, licence and "cropped" under the photo, and the link to the Commons page
+only after the game.
+
+Entries can also force a photo (`"photo": "File:..."`) or pass over files (`"skip": [...]`).
+Review the result with `npx tsx scripts/monument-sheet.ts`, which writes
+`data/.cache/monuments.html` with each first view next to its whole photo, then run
+`npm run build-schedule`.
+
+### Review (December 2026)
+
+313 monuments built, 259 in the daily pool (34 states and UTs; Tamil Nadu 30, Maharashtra 28,
+Rajasthan 27 at the top). Every photo was checked on the contact sheet:
+
+- **Replaced** (`skip`, or `photo` where a Commons search kept finding the wrong thing): photos
+  showing the name (Brahma Temple, Pushkar; Jallianwala Bagh; Vitthal Temple, Pandharpur),
+  another place (a Bengal temple for Raghunath Temple, Jammu; a Khajuraho shrine for Bull Temple,
+  Bengaluru), the view from the monument rather than the monument (Murudeshwar, Bekal Fort,
+  Purana Qila), an annotated layout (Badami), an old print or stereo card (Chitradurga, Dilwara),
+  a date stamp (Forest Research Institute), or hardly anything of it (Qutb Minar, Hauz Khas,
+  Akshardham, Sindhudurg, Sinhagad, Warangal Fort, Namgyal Monastery, Paradesi Synagogue).
+- **Out of the daily pool**: Raghunath Temple, Jammu (no usable photo of it on Commons).
+- **Focal point set by hand**: Aga Khan Palace, Akshardham, Bekal Fort, Buddha Statue (Hussain
+  Sagar), Cellular Jail (its first view landed on the name board), Shaniwar Wada,
+  Vadakkunnathan Temple (a Malayalam board) and Vitthal Temple.

@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { DAILY, EASY, START } from '../data/schedule';
+import { DAILY, EASY, MONUMENT, START } from '../data/schedule';
 import { LAUNCH_DATE } from '../config';
 import { answerToken } from './daily';
 import { shapePreloadScript } from './preload';
 import { dayIndexOfDate, puzzleNumber } from './time';
 
-/** Runs the inline script against a fake page and returns the URL it preloads. */
-function preloaded(hash: string, now: number): string | null {
-  let href: string | null = null;
-  const link: Record<string, string> = {};
-  const document = { createElement: () => link, head: { appendChild: () => (href = link.href) } };
+/** Runs the inline script against a fake page and returns the URLs it preloads. */
+function preloadedAll(hash: string, now: number): string[] {
+  const hrefs: string[] = [];
+  const document = {
+    createElement: () => ({}) as Record<string, string>,
+    head: { appendChild: (l: Record<string, string>) => hrefs.push(`${l.as} ${l.href}`) },
+  };
   const FakeDate = { now: () => now };
-  const code = shapePreloadScript({ daily: DAILY, easy: EASY, startDay: dayIndexOfDate(START), base: '/' });
+  const code = shapePreloadScript({ daily: DAILY, easy: EASY, monument: MONUMENT, startDay: dayIndexOfDate(START), base: '/' });
   new Function('location', 'document', 'Date', code)({ hash }, document, FakeDate);
-  return href;
+  return hrefs;
 }
+const preloaded = (hash: string, now: number) => preloadedAll(hash, now)[0]?.replace(/^fetch /, '') ?? null;
 
 describe('shape preload script', () => {
   it('is generated for the same launch date the app uses', () => {
@@ -28,6 +31,8 @@ describe('shape preload script', () => {
       const n = puzzleNumber(ms);
       expect(preloaded('', ms)).toBe(`/data/s/${answerToken('district', n)}.json`);
       expect(preloaded('#easy', ms)).toBe(`/data/s/${answerToken('state', n)}.json`);
+      const m = answerToken('monument', n);
+      expect(preloadedAll('#monument', ms)).toEqual([`fetch /data/m/${m}.json`, `image /data/m/${m}.webp`]);
     },
   );
 
