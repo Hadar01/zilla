@@ -6,8 +6,11 @@ silhouette, and has 6 guesses to name it. Then they share a spoiler-free emoji g
 Also: **Easy** (a separate daily puzzle with states and UTs) and **Practice** (unlimited random
 districts, not counted in stats).
 
+Stuck players can take up to four hints, each costing a 💡 in the share grid: the region, a
+photo from the district, the state, then the first letter.
+
 Static site: Vite + React + TypeScript, plain CSS, no backend, no cookies, no tracking.
-Boundaries come from the Survey of India; see [DATA.md](DATA.md).
+Boundaries come from the Survey of India and photos from Wikimedia Commons; see [DATA.md](DATA.md).
 
 ## Local setup
 
@@ -28,6 +31,8 @@ npm run dev
 | `npm test` | Run the tests (Vitest) |
 | `npm run build-data` | Regenerate `public/data/` from the SoI file in `data/raw/` |
 | `npm run build-schedule` | Regenerate the daily schedules in `src/data/schedule.ts` |
+| `npm run build-photos` | Pick and download a Commons photo per district and state (see DATA.md) |
+| `npx tsx scripts/photo-sheet.ts` | Contact sheet of every photo, for review |
 | `npm run deploy` | Test, build and publish to the live site (see Hosting) |
 | `node scripts/build-images.mjs` | Redraw the link-preview image and home-screen icon (needs Playwright) |
 
@@ -90,7 +95,8 @@ the full URL including the path.
 
 See [DATA.md](DATA.md). In short: put the SoI file in `data/raw/`, run `npm run build-data`,
 review the silhouettes (`npx tsx scripts/review-sheet.ts --all`), commit `public/data/`, then
-run `npm run build-schedule`.
+run `npm run build-schedule`. Photos: `npm run build-photos`, then review them with
+`npx tsx scripts/photo-sheet.ts`.
 
 ## How it loads fast
 
@@ -101,13 +107,17 @@ run `npm run build-schedule`.
   347 KB file with every district is never loaded by the game.
 - Measured with Chrome's "Slow 4G" throttling (562 ms per request, 1.5 Mbps) and gzip: the
   silhouette appears after about 1.9 s.
+- Today's photo (about 35 KB) is fetched 1.5 s after the silhouette has loaded, so the photo hint
+  shows at once without slowing the first load.
 
 ## Code map
 
 | Path | What |
 |---|---|
 | `src/App.tsx` | Header, tabs, modals, stats recording |
-| `src/components/Game.tsx` | One game: silhouette, guesses, hint, result |
+| `src/components/Game.tsx` | One game: silhouette, guesses, hints, result |
+| `src/lib/hints.ts` | Which hints are offered, in what order; the first-letter pattern |
+| `src/components/Photo.tsx` | A Commons photo with its credit |
 | `src/lib/search.ts` | Fuzzy autocomplete (spelling variants, typos, alternative names) |
 | `src/lib/game.ts` | Distance, direction, proximity, same-state check |
 | `src/lib/share.ts` | Share text, share sheet / clipboard |
@@ -117,6 +127,7 @@ run `npm run build-schedule`.
 | `src/lib/storage.ts` | localStorage that never throws |
 | `src/strings.ts` | All short UI text |
 | `scripts/build-data.ts` | SoI file → `public/data/` |
+| `scripts/build-photos.ts` | Wikidata/Commons → `public/data/p/` and `data/photos.json` |
 
 ## Phase 2 hooks (not built)
 

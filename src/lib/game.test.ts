@@ -3,7 +3,7 @@ import { feedback, gameStatus } from './game';
 import type { Place } from './places';
 
 const place = (id: string, group: string, c: [number, number]): Place => ({
-  id, name: id, label: id, alt: [], group, groupName: group, c, wiki: id, token: id,
+  id, name: id, label: id, alt: [], group, groupName: group, region: group, c, wiki: id, token: id,
 });
 const NAGPUR = place('Nagpur', 'MH', [21.1458, 79.0882]);
 const WARDHA = place('Wardha', 'MH', [20.7453, 78.6022]);

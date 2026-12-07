@@ -13,8 +13,10 @@ export interface Place {
   alt: string[];
   /** What the badge compares: state code for districts, region for states. */
   group: string;
-  /** What the hint reveals: state name for districts, region for states. */
+  /** State name for districts, region for states. */
   groupName: string;
+  /** "Northeast India": the first hint. */
+  region: string;
   c: LatLon;
   wiki: string;
   /** Name of the shape file, and what the schedule stores. */
@@ -84,6 +86,7 @@ export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
       alt: d.alt ?? [],
       group: d.st,
       groupName: st.name,
+      region: REGION_NAMES[st.region] ?? st.region,
       c: d.c,
       wiki: d.w ?? `${d.name} district`,
       token: shapeToken(d.id),
@@ -97,6 +100,7 @@ export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
     alt: [...(s.short !== s.name ? [s.short] : []), ...(STATE_ALTS[s.id] ?? [])],
     group: s.region,
     groupName: REGION_NAMES[s.region] ?? s.region,
+    region: REGION_NAMES[s.region] ?? s.region,
     c: s.c,
     wiki: s.w ?? s.name,
     token: stateToken(s.id),

@@ -4,6 +4,8 @@ All boundaries in Zilla come from one source: the **Survey of India (SoI) distri
 No other boundary data is used, and no boundary is edited, moved or re-drawn. The only
 geometric change is simplification for display.
 
+The photo hints are photos from Wikimedia Commons; see [Photos](#photos) at the end.
+
 ## Source
 
 | | |
@@ -130,3 +132,50 @@ npx tsx scripts/review-sheet.ts --all    # every district
 ```
 
 Both write an HTML page to `data/.cache/`.
+
+## Photos
+
+One photo per district and per state/UT, used as a hint and shown after the game.
+
+| | |
+|---|---|
+| Source | Wikimedia Commons, found through Wikidata and English Wikipedia |
+| Script | `scripts/build-photos.ts` (`npm run build-photos`) |
+| Record | `data/photos.json`: for each id, the Commons file, its page id, author, licence and where it was found |
+| Output | `public/data/p/<token>.webp`, 640 × 480, and a `ph` credit in `public/data/s/<token>.json` |
+
+How a photo is chosen, for each place in order:
+
+1. the image (P18) on the place's Wikidata item;
+2. the image of its headquarters or capital (P36), usually the city the district is named after;
+3. the lead image of its Wikipedia article.
+
+The first candidate that passes is used. A candidate is skipped if it is not a JPEG (maps, flags
+and logos are almost always SVG or PNG), its file name mentions a map, locator, flag, seal,
+emblem, logo, station, junction or name board, its licence is not CC0, CC BY, CC BY-SA or public
+domain, Commons marks it as an insignia or trademark, or it is a narrow panorama or smaller
+than 480 px.
+
+Each photo is cropped to 4:3 around its most detailed area, resized to 640 × 480 and saved as
+WebP without metadata (the EXIF description often names the place). The file is named by the
+same token as the silhouette, so the network log doesn't give the answer away.
+
+**Credit and licence.** Every photo keeps its Commons licence. The app shows the author, the
+licence (linked) and "cropped" under the photo. After the game it adds a link to the file's Commons page
+(`commons.wikimedia.org/?curid=<page id>`); during the game that link is left out because the
+page title names the place. Photos licensed CC BY-SA stay CC BY-SA in their cropped form.
+
+**Overrides.** `data/photo-overrides.json` maps an id (LGD code, or state code) to `false` for
+no photo, or to a Commons file name to use instead, e.g.
+
+```json
+{ "214": "File:Purnia Kali Mandir.jpg", "AN": false }
+```
+
+Then run `npm run build-photos` again. API answers and downloads are cached in
+`data/.cache/photos/`; `--refresh` asks the APIs again. Behind an HTTPS proxy, run it with
+`NODE_USE_ENV_PROXY=1`. Review every photo with `npx tsx scripts/photo-sheet.ts`, which writes
+`data/.cache/photos.html`.
+
+`build-data.ts` copies the credits from `data/photos.json` into the shape files it writes, so
+rebuilding the boundaries keeps the photos.

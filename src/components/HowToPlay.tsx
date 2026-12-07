@@ -41,7 +41,10 @@ export function HowToPlay() {
         <li>
           <span className="badge">Same state</span> your guess is in the right state.
         </li>
-        <li>Stuck? The hint shows the state, and adds a 💡 to your score.</li>
+        <li>
+          Stuck? Take a hint: the region, a photo from the district, the state, then the first letter. Each hint adds a
+          💡 to your score.
+        </li>
       </ul>
       <p>
         <b>Easy</b> is a separate daily puzzle with states and UTs. <b>Practice</b> gives you as many districts as you like

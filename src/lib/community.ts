@@ -19,7 +19,7 @@ export interface ResultReport {
   puzzle: number;
   won: boolean;
   guesses: number;
-  hint: boolean;
+  hints: number;
   /** State code the player says they're from. Optional, never inferred. */
   homeState?: string;
 }

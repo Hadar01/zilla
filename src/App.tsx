@@ -104,7 +104,7 @@ export function App() {
     const next = recordGame(loadStats(r.kind), r.puzzle, r.won, r.rows.length);
     writeJSON(`stats:${r.kind}`, next);
     setStats((all) => ({ ...all, [r.kind]: next }));
-    void reportResult({ kind: r.kind, puzzle: r.puzzle, won: r.won, guesses: r.rows.length, hint: r.hint });
+    void reportResult({ kind: r.kind, puzzle: r.puzzle, won: r.won, guesses: r.rows.length, hints: r.hints });
   }, []);
 
   const closeModal = useCallback(() => {

@@ -358,10 +358,6 @@ footer {
   font-weight: 600;
 }
 
-.hint-text {
-  margin: 6px 0;
-}
-
 /* Result */
 
 .result {
@@ -627,4 +623,79 @@ footer {
   font-weight: 600;
   font-size: 0.9rem;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+}
+
+/* Hints */
+
+.hints {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.hints li {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.hints li.photo {
+  padding: 0;
+  overflow: hidden;
+}
+
+.hints .label {
+  color: var(--muted);
+}
+
+.hints .label::after {
+  content: ':';
+}
+
+.letters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 1.1em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  white-space: pre;
+}
+
+.photo {
+  margin: 0;
+  width: 100%;
+}
+
+.result .photo {
+  width: min(100%, 360px);
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--empty);
+  border-radius: var(--radius);
+}
+
+.hints .photo img {
+  border-radius: 0;
+}
+
+.photo figcaption {
+  padding: 4px 8px 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.photo figcaption a {
+  color: inherit;
 }

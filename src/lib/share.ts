@@ -8,7 +8,8 @@ export interface ShareInput {
   kind: Kind;
   puzzle: number;
   won: boolean;
-  hint: boolean;
+  /** Hints used. */
+  hints: number;
   rows: Pick<Feedback, 'proximity' | 'arrow' | 'correct'>[];
 }
 
@@ -27,7 +28,7 @@ export function shareLink(kind: Kind, site: string = SITE_URL): string {
 
 export function shareText(r: ShareInput, site: string = SITE_URL): string {
   const title = r.kind === 'state' ? `Zilla Easy #${r.puzzle}` : `Zilla #${r.puzzle}`;
-  const score = `${r.won ? r.rows.length : 'X'}/${MAX_GUESSES}${r.hint ? ' 💡' : ''}`;
+  const score = `${r.won ? r.rows.length : 'X'}/${MAX_GUESSES}${r.hints > 0 ? ' ' + '💡'.repeat(r.hints) : ''}`;
   const grid = r.rows.map((f) => squares(f.proximity) + (f.correct ? '🎉' : f.arrow));
   return [`${title} 🇮🇳 ${score}`, ...grid, shareLink(r.kind, site)].join('\n');
 }

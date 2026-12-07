@@ -5,6 +5,7 @@
 // is one component (HowToPlay.tsx); translate it as a whole. Place names come from the data
 // and stay in English until a Hindi name list is added there.
 
+import type { HintKind } from './lib/hints';
 import type { Kind } from './lib/places';
 
 const noun = (kind: Kind) => (kind === 'district' ? 'district' : 'state or UT');
@@ -42,8 +43,17 @@ export const en = {
   notInList: (kind: Kind) => `Not in the list. Pick a ${noun(kind)} from the suggestions.`,
   typeFirst: (kind: Kind) => `Type a ${noun(kind)} first.`,
   alreadyGuessed: 'Already guessed',
-  hintButton: (kind: Kind) => `💡 Hint: show the ${kind === 'district' ? 'state' : 'region'}`,
-  hintText: 'Hint: it’s in',
+  hintButton: (next: HintKind, n: number, total: number) =>
+    `💡 Hint ${n} of ${total}: ${{ region: 'the region', photo: 'a photo', state: 'the state', letter: 'the first letter' }[next]}`,
+  hintLabel: { region: 'Region', state: 'State', letter: 'Name' },
+  letterLabel: (name: string) =>
+    `Starts with ${name.trim()[0].toUpperCase()}, ${name.replace(/[^\p{L}\p{N}]/gu, '').length} letters`,
+  photoAlt: (kind: Kind) => `Photo hint: a place in the mystery ${noun(kind)}`,
+  photoOf: (name: string) => `A photo from ${name}`,
+  photoBy: 'Photo:',
+  cropped: 'cropped',
+  photoSource: 'source',
+  photoFailed: "The photo didn't load.",
   winLines: ['Ek dum perfect!', 'Shabash!', 'Bahut badhiya!', 'Well played!', 'Phew, got it!', 'Just made it!'],
   lost: 'Arre! Not this time.',
   wiki: (name: string) => `About ${name} on Wikipedia ↗`,

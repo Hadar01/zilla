@@ -9,6 +9,7 @@
 //         public/data/map.json        India outline + state borders (reveal map)
 //         public/data/index.json      names, alternatives and centroids only (autocomplete, hints)
 //         public/data/s/<token>.json  one silhouette per district/state, for a fast daily load
+//                                     (with the photo credit from data/photos.json, if any)
 //
 // Boundaries are used exactly as SoI publishes them. The only geometric change is
 // simplification for display; no boundary is edited, moved or re-drawn.
@@ -26,6 +27,7 @@ import {
 } from './lib/geo.ts';
 import { DISPUTED_PREFIX, STATE_BY_SOI, STATES, type StateInfo } from './lib/states.ts';
 import { MICRO_AREA_KM2, MICRO_DISTRICTS, NAME_OVERRIDES, WELL_KNOWN } from './lib/names.ts';
+import { photoCredit, type PhotoEntry } from './lib/photos.ts';
 import { haversineKm } from '../src/lib/geo.ts';
 import { shapeToken, stateToken } from '../src/lib/token.ts';
 
@@ -34,6 +36,7 @@ const RAW = path.join(ROOT, 'data/raw/SOI_Districts.geojsonl.7z');
 const RAW_NAME = 'SOI_Districts.geojsonl';
 const CACHE = path.join(ROOT, 'data/.cache');
 const EXCLUSIONS = path.join(ROOT, 'data/exclusions.json');
+const PHOTOS = path.join(ROOT, 'data/photos.json'); // written by build-photos.ts
 const OUT = path.join(ROOT, 'public/data');
 
 const BOX = 300; // silhouette viewBox is 0 0 BOX BOX
@@ -344,11 +347,13 @@ async function main() {
   fs.rmSync(sDir, { recursive: true, force: true });
   fs.mkdirSync(sDir);
   const seen = new Map<string, string>();
+  const photos: Record<string, PhotoEntry> = fs.existsSync(PHOTOS) ? JSON.parse(fs.readFileSync(PHOTOS, 'utf8')) : {};
   const writeShape = (token: string, id: string, body: object) => {
     if (seen.has(token)) throw new Error(`Token collision: ${id} and ${seen.get(token)}`);
     seen.set(token, id);
     // No id in the file: the client finds it by hashing the ids in index.json.
-    fs.writeFileSync(path.join(sDir, `${token}.json`), JSON.stringify(body));
+    const ph = photos[id] && fs.existsSync(path.join(OUT, 'p', `${token}.webp`)) ? photoCredit(photos[id]) : undefined;
+    fs.writeFileSync(path.join(sDir, `${token}.json`), JSON.stringify(ph ? { ...body, ph } : body));
   };
   for (const d of out) writeShape(shapeToken(d.id), d.id, { p: d.path, m: d.m });
   for (const st of stateOut) writeShape(stateToken(st.id), st.id, { p: st.path, m: st.m });

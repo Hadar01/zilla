@@ -7,6 +7,20 @@ export interface Shape {
   p: string;
   /** Places the shape on the reveal map: map = (tx, ty) + s × shape. */
   m: [number, number, number];
+  /** Credit for the photo at p/<token>.webp; absent when there is no photo. */
+  ph?: PhotoCredit;
+}
+
+/** Credit for a Wikimedia Commons photo. */
+export interface PhotoCredit {
+  /** Author. */
+  a: string;
+  /** Licence short name, e.g. "CC BY-SA 4.0". */
+  l: string;
+  /** Licence URL. */
+  u?: string;
+  /** Commons page id of the file (a link that doesn't name the place). */
+  s: number;
 }
 
 export interface MapFile {
@@ -37,6 +51,10 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
 
 export const loadCatalogs: () => Promise<Record<Kind, Catalog>> = once(() => fetchJSON<IndexFile>('index.json').then(buildCatalogs));
 export const loadMap: () => Promise<MapFile> = once(() => fetchJSON<MapFile>('map.json'));
+
+/** URL of the photo for a token (only when its shape has `ph`). */
+export const photoUrl = (token: string) => url(`p/${token}.webp`);
+export const photoSource = (pageid: number) => `https://commons.wikimedia.org/w/index.php?curid=${pageid}`;
 
 const shapes = new Map<string, () => Promise<Shape>>();
 export function loadShape(token: string): Promise<Shape> {
