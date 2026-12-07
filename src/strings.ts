@@ -34,7 +34,7 @@ export const en = {
     '⬆️': 'north', '↗️': 'north-east', '➡️': 'east', '↘️': 'south-east',
     '⬇️': 'south', '↙️': 'south-west', '⬅️': 'west', '↖️': 'north-west',
   } as Record<string, string>,
-  placeholder: (kind: Kind) => `Type a ${noun(kind)}…`,
+  placeholder: (kind: Kind) => (kind === 'district' ? 'Type a district or state…' : 'Type a state…'),
   loadingNames: 'Loading names…',
   inputLabel: (kind: Kind) => `Your guess: a ${noun(kind)}`,
   suggestions: 'Suggestions',
@@ -42,6 +42,8 @@ export const en = {
   ambiguous: 'More than one has that name. Pick one from the list.',
   notInList: (kind: Kind) => `Not in the list. Pick a ${noun(kind)} from the suggestions.`,
   typeFirst: (kind: Kind) => `Type a ${noun(kind)} first.`,
+  inState: (state: string, n: number) => `${n === 1 ? 'District' : 'Districts'} in ${state} (${n})`,
+  pickInState: (state: string) => `${state} is a state. Pick one of its districts from the list.`,
   alreadyGuessed: 'Already guessed',
   hintButton: (next: HintKind, n: number, total: number) =>
     `💡 Hint ${n} of ${total}: ${{ region: 'the region', photo: 'a photo', state: 'the state', letter: 'the first letter' }[next]}`,

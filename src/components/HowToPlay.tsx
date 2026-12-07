@@ -42,6 +42,9 @@ export function HowToPlay() {
           <span className="badge">Same state</span> your guess is in the right state.
         </li>
         <li>
+          Don't know the names? Type a state, like <b>Bihar</b>, to see all its districts.
+        </li>
+        <li>
           Stuck? Take a hint: the region, a photo from the district, the state, then the first letter. Each hint adds a
           💡 to your score.
         </li>

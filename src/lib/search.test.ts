@@ -6,7 +6,7 @@ import { createSearcher, editDistance, squash } from './search';
 
 const ix: IndexFile = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/index.json'), 'utf8'));
 const { district, state } = buildCatalogs(ix);
-const search = createSearcher(district.places);
+const search = createSearcher(district.places, district.groups);
 const states = createSearcher(state.places);
 
 const labels = (q: string, n = 8) => search.suggest(q, n).map((s) => s.place.label);
@@ -91,6 +91,55 @@ describe('resolving a typed guess', () => {
     expect(resolved('Atlantis')).toBeNull();
     expect(resolved('Luckn')).toBeNull();
     expect(resolved('')).toBeNull();
+  });
+});
+
+describe('browsing a state', () => {
+  const browse = (q: string) => {
+    const b = search.browse(q);
+    return b && { state: b.group.name, labels: b.places.map((p) => p.label) };
+  };
+
+  it('lists all of a state\'s districts, A to Z', () => {
+    const b = browse('Bihar')!;
+    expect(b.state).toBe('Bihar');
+    expect(b.labels).toHaveLength(district.places.filter((p) => p.group === 'BR').length);
+    expect(b.labels).toEqual([...b.labels].sort((x, y) => x.localeCompare(y)));
+  });
+
+  it('knows short names, old names and small slips', () => {
+    expect(browse('UP')?.state).toBe('Uttar Pradesh');
+    expect(browse('J&K')?.state).toBe('Jammu and Kashmir');
+    expect(browse('Orissa')?.state).toBe('Odisha');
+    expect(browse('Maharastra')?.state).toBe('Maharashtra');
+    expect(browse('Chhatisgarh')?.state).toBe('Chhattisgarh');
+  });
+
+  it('narrows the list with whatever follows the state', () => {
+    expect(browse('bihar pat')?.labels).toEqual(['Patna']);
+    expect(browse('MP ind')?.labels[0]).toBe('Indore');
+  });
+
+  it('puts a district named after its state first', () => {
+    expect(browse('Puducherry')?.labels[0]).toBe('Puducherry');
+    expect(browse('Daman')?.labels[0]).toBe('Daman');
+  });
+
+  it('leaves district names and half-typed states alone', () => {
+    expect(browse('Patna')).toBeNull();
+    expect(browse('New Delhi')).toBeNull();
+    expect(browse('Tamil')).toBeNull();
+    expect(browse('')).toBeNull();
+    // No state list in easy mode.
+    expect(states.browse('Bihar')).toBeNull();
+  });
+
+  it('never hides a district outside the state it opens', () => {
+    for (const p of district.places)
+      for (const n of [p.name, ...p.alt]) {
+        const b = search.browse(n);
+        if (b) expect(b.places).toContain(p);
+      }
   });
 });
 

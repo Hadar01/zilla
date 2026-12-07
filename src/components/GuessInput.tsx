@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Kind, Place } from '../lib/places';
 import type { Searcher, Suggestion } from '../lib/search';
 import { S } from '../strings';
@@ -18,8 +18,19 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  const suggestions = useMemo(() => (searcher && open ? searcher.suggest(text, 6) : []), [searcher, text, open]);
+  // Typing a state's name lists its districts; anything else gets the usual top matches.
+  const { suggestions, group } = useMemo(() => {
+    if (!searcher || !open) return { suggestions: [] as Suggestion[], group: null };
+    const b = searcher.browse(text);
+    if (b?.places.length) return { suggestions: b.places.map((place): Suggestion => ({ place })), group: b.group };
+    return { suggestions: searcher.suggest(text, 6), group: null };
+  }, [searcher, text, open]);
   const showList = open && suggestions.length > 0;
+
+  // Keep the highlighted option in view when the state list scrolls.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, listId]);
 
   const guess = (place: Place) => {
     if (onGuess(place)) {
@@ -40,11 +51,13 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
     e?.preventDefault();
     if (!searcher) return;
     const r = searcher.resolve(text);
-    // A partial name that fits only one place counts as that place ("Luckn" → Lucknow).
-    const only = r === null ? searcher.suggest(text, 2) : [];
-    if (r === 'ambiguous') onError(S.ambiguous);
-    else if (r) guess(r);
-    else if (only.length === 1) guess(only[0].place);
+    if (r === 'ambiguous') return onError(S.ambiguous);
+    if (r) return guess(r);
+    // A partial name that fits only one place counts as that place ("Luckn" → Lucknow, "Bihar pat" → Patna).
+    const b = searcher.browse(text);
+    const only = b?.places.length ? b.places : searcher.suggest(text, 2).map((s) => s.place);
+    if (only.length === 1) guess(only[0]);
+    else if (b?.places.length) onError(S.pickInState(b.group.name));
     else onError(text.trim() ? S.notInList(kind) : S.typeFirst(kind));
   };
 
@@ -68,7 +81,12 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
   return (
     <form className="guess" onSubmit={submit} autoComplete="off">
       {showList && (
-        <ul className="suggestions" id={listId} role="listbox" aria-label={S.suggestions}>
+        <ul className="suggestions" id={listId} role="listbox" aria-label={group ? S.inState(group.name, suggestions.length) : S.suggestions}>
+          {group && (
+            <li className="group-head" aria-hidden="true">
+              {S.inState(group.name, suggestions.length)}
+            </li>
+          )}
           {suggestions.map((s, i) => (
             <li
               key={s.place.id}
@@ -80,7 +98,7 @@ export function GuessInput({ searcher, kind, onGuess, onError }: Props) {
               onClick={() => choose(s)}
             >
               <span>{s.place.label}</span>
-              <small>{[s.matched, kind === 'district' && s.place.label === s.place.name ? s.place.groupName : null].filter(Boolean).join(' · ')}</small>
+              <small>{[s.matched, !group && kind === 'district' && s.place.label === s.place.name ? s.place.groupName : null].filter(Boolean).join(' · ')}</small>
             </li>
           ))}
         </ul>

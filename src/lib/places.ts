@@ -26,6 +26,8 @@ export interface Place {
 export interface Catalog {
   kind: Kind;
   places: Place[];
+  /** States, for districts: typing a state's name lists its districts. */
+  groups: Place[];
   byId: Map<string, Place>;
   byToken: Map<string, Place>;
   maxDistKm: number;
@@ -59,10 +61,11 @@ const REGION_NAMES: Record<string, string> = {
   South: 'South India',
 };
 
-function catalog(kind: Kind, places: Place[], maxDistKm: number): Catalog {
+function catalog(kind: Kind, places: Place[], maxDistKm: number, groups: Place[] = []): Catalog {
   return {
     kind,
     places,
+    groups,
     byId: new Map(places.map((p) => [p.id, p])),
     byToken: new Map(places.map((p) => [p.token, p])),
     maxDistKm,
@@ -107,7 +110,7 @@ export function buildCatalogs(ix: IndexFile): Record<Kind, Catalog> {
   }));
 
   return {
-    district: catalog('district', districts, ix.maxDistKm),
+    district: catalog('district', districts, ix.maxDistKm, states),
     state: catalog('state', states, ix.maxStateDistKm),
   };
 }

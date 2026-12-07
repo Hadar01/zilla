@@ -90,7 +90,7 @@ export function Game({ kind, catalog, answerToken, puzzle, saveKey, toast, onFin
     if (saveKey && puzzle !== null) writeJSON(saveKey, { n: puzzle, guesses, hints } satisfies Saved);
   }, [saveKey, puzzle, guesses, hints]);
 
-  const searcher = useMemo(() => (catalog ? createSearcher(catalog.places) : null), [catalog]);
+  const searcher = useMemo(() => (catalog ? createSearcher(catalog.places, catalog.groups) : null), [catalog]);
   const answer = catalog?.byToken.get(answerToken) ?? null;
   const rows = useMemo(
     () =>

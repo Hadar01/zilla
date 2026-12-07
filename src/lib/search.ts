@@ -57,10 +57,21 @@ export interface Suggestion {
   matched?: string;
 }
 
+/** A state's districts, for a query that names the state. */
+export interface Browse {
+  group: Place;
+  places: Place[];
+}
+
 export interface Searcher {
   suggest(query: string, limit?: number): Suggestion[];
   /** The place a typed name means: a Place, 'ambiguous' if several match, or null. */
   resolve(input: string): Place | 'ambiguous' | null;
+  /**
+   * "Bihar" lists Bihar's districts A to Z and "Bihar pat" narrows them to the ones that match
+   * "pat". Null when the query doesn't start with a group's name (or with no groups).
+   */
+  browse(query: string): Browse | null;
 }
 
 function scoreKey(k: Key, qn: string, qs: string): number {
@@ -83,7 +94,23 @@ function scoreKey(k: Key, qn: string, qs: string): number {
   return 0;
 }
 
-export function createSearcher(places: Place[]): Searcher {
+/** Longest-key match: "Andaman and Nicobar Islands" wins over its alternative "Andaman". */
+function findGroup(groups: { place: Place; keys: Key[] }[], qn: string, qs: string): { group: Place; rest: string } | null {
+  let best: { group: Place; rest: string; len: number } | null = null;
+  for (const { place, keys } of groups) {
+    for (const k of keys) {
+      let rest: string | null = null;
+      if (k.text === qn || k.sq === qs) rest = '';
+      else if (qn.startsWith(`${k.text} `)) rest = qn.slice(k.text.length + 1);
+      // One slip in a long name: "Maharashtr", "Utarakhand".
+      else if (qs.length >= 7 && Math.abs(k.sq.length - qs.length) <= 1 && editDistance(qs, k.sq) <= 1) rest = '';
+      if (rest !== null && (!best || k.text.length > best.len)) best = { group: place, rest, len: k.text.length };
+    }
+  }
+  return best && { group: best.group, rest: best.rest };
+}
+
+export function createSearcher(places: Place[], groups: Place[] = []): Searcher {
   const key = (text: string, alt?: string): Key => ({ text: normalize(text), sq: squash(text), ...(alt && { alt }) });
   const entries = places.map((place) => {
     const keys = [key(place.name), key(place.label)];
@@ -92,6 +119,9 @@ export function createSearcher(places: Place[]): Searcher {
     for (const a of place.alt) keys.push(key(a, a));
     return { place, keys, label: normalize(place.label) };
   });
+  const groupKeys = groups.map((place) => ({ place, keys: [place.name, ...place.alt].map((n) => key(n)) }));
+  const members = new Map(groups.map((g) => [g.id, entries.filter((e) => e.place.group === g.id)]));
+  const byLabel = (a: Place, b: Place) => a.label.localeCompare(b.label);
 
   return {
     suggest(query, limit = 8) {
@@ -128,6 +158,26 @@ export function createSearcher(places: Place[]): Searcher {
         if (hits.size > 1) return 'ambiguous';
       }
       return null;
+    },
+
+    browse(query) {
+      const qn = normalize(query);
+      if (!qn || !groupKeys.length) return null;
+      const hit = findGroup(groupKeys, qn, squash(query));
+      if (!hit) return null;
+      const all = members.get(hit.group.id) ?? [];
+      if (!hit.rest) {
+        // A district with the state's own name ("Puducherry", "Daman") goes first.
+        const own = all.filter((e) => e.keys.some((k) => k.text === qn)).map((e) => e.place);
+        const others = all.map((e) => e.place).filter((p) => !own.includes(p)).sort(byLabel);
+        return { group: hit.group, places: [...own, ...others] };
+      }
+      const rs = squash(hit.rest);
+      const scored = all
+        .map((e) => ({ place: e.place, score: Math.max(...e.keys.map((k) => scoreKey(k, hit.rest, rs))) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || byLabel(a.place, b.place));
+      return { group: hit.group, places: scored.map((x) => x.place) };
     },
   };
 }

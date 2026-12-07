@@ -118,7 +118,7 @@ run `npm run build-schedule`. Photos: `npm run build-photos`, then review them w
 | `src/components/Game.tsx` | One game: silhouette, guesses, hints, result |
 | `src/lib/hints.ts` | Which hints are offered, in what order; the first-letter pattern |
 | `src/components/Photo.tsx` | A Commons photo with its credit |
-| `src/lib/search.ts` | Fuzzy autocomplete (spelling variants, typos, alternative names) |
+| `src/lib/search.ts` | Fuzzy autocomplete (spelling variants, typos, alternative names); typing a state lists its districts |
 | `src/lib/game.ts` | Distance, direction, proximity, same-state check |
 | `src/lib/share.ts` | Share text, share sheet / clipboard |
 | `src/lib/stats.ts` | Played, win %, streaks, distribution |

@@ -328,6 +328,27 @@ footer {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 -6px 18px rgb(0 0 0 / 0.14);
+  /* A state's list can run to 75 districts. Six ordinary matches still fit without a scrollbar. */
+  max-height: min(300px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.suggestions li.group-head {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  padding: 8px 10px 6px;
+  border-radius: 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: default;
+}
+
+.suggestions li.group-head:hover {
+  background: var(--card);
 }
 
 .suggestions li {
