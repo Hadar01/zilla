@@ -1,14 +1,15 @@
 // Picks one free-licensed photo per district and state from Wikimedia Commons.
 //
-//   npm run build-photos              # uses cached API answers and downloads where it can
-//   npm run build-photos -- --refresh # asks Wikipedia/Wikidata/Commons again
+//   npm run build-photos              # asks the APIs only about titles not in the cache
+//   npm run build-photos -- --refresh # asks Wikipedia/Wikidata/Commons about everything again
 //
 // Behind an HTTPS proxy, run it with NODE_USE_ENV_PROXY=1 so Node's fetch uses the proxy.
 //
 // For each place it tries, in order: the photo on the place's own Wikidata item (P18), the
 // photo of its headquarters or capital (P36), then the lead image of its Wikipedia article.
 // It keeps the first JPEG under a free licence whose file name doesn't suggest a map, flag,
-// logo or a station name board. data/photo-overrides.json can force a file or no photo.
+// logo or a station name board. data/photo-overrides.json can force a file, skip files, or
+// turn the photo off for a place (see DATA.md).
 //
 // Output: public/data/p/<token>.webp  640 × 480, cropped and resized, no metadata
 //         data/photos.json             the source and credit of each photo (committed)
@@ -38,10 +39,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 const hash = (s: string) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 
-/** GET with polite pacing and retries on 429/5xx. Responses are cached on disk. */
+/** GET with polite pacing and retries on 429/5xx. Images are cached on disk. */
 async function get(url: string, binary = false): Promise<Buffer> {
-  const file = path.join(CACHE, binary ? 'img' : 'api', hash(url) + (binary ? '.bin' : '.json'));
-  if (fs.existsSync(file) && (binary || !refresh)) return fs.readFileSync(file);
+  const file = path.join(CACHE, 'img', hash(url) + '.bin');
+  if (binary && fs.existsSync(file)) return fs.readFileSync(file);
   for (let attempt = 0; ; attempt++) {
     await sleep(binary ? 1000 : 600);
     let res: Response;
@@ -54,8 +55,10 @@ async function get(url: string, binary = false): Promise<Buffer> {
     }
     if (res.ok) {
       const buf = Buffer.from(await res.arrayBuffer());
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, buf);
+      if (binary) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, buf);
+      }
       return buf;
     }
     if ((res.status === 429 || res.status >= 500) && attempt < 12) {
@@ -71,6 +74,29 @@ async function get(url: string, binary = false): Promise<Buffer> {
 const api = async (base: string, params: Record<string, string>) =>
   JSON.parse((await get(`${base}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`)).toString('utf8'));
 
+// --- Lookup cache ---------------------------------------------------------------------------
+// One entry per title or id (null = doesn't exist), so a rerun only asks about what changed.
+
+interface Article { qid?: string; image?: string }
+interface Entity { images: string[]; capitals: string[] }
+interface FileInfo { title: string; pageid: number; mime: string; width: number; height: number; thumb: string; meta: Record<string, { value: string }> }
+interface Lookup { articles: Record<string, Article | null>; entities: Record<string, Entity | null>; files: Record<string, FileInfo | null> }
+
+const LOOKUP = path.join(CACHE, 'lookup.json');
+const lookup: Lookup = !refresh && fs.existsSync(LOOKUP) ? JSON.parse(fs.readFileSync(LOOKUP, 'utf8')) : { articles: {}, entities: {}, files: {} };
+
+/** Fills `section` for every key it lacks, 50 at a time, and returns the entries for `keys`. */
+async function cached<T>(section: Record<string, T | null>, keys: string[], fetchBatch: (batch: string[]) => Promise<Map<string, T>>) {
+  const missing = [...new Set(keys)].filter((k) => !(k in section)).sort();
+  for (const batch of chunks(missing, 50)) {
+    const got = await fetchBatch(batch);
+    for (const k of batch) section[k] = got.get(k) ?? null;
+    fs.mkdirSync(CACHE, { recursive: true });
+    fs.writeFileSync(LOOKUP, JSON.stringify(lookup));
+  }
+  return new Map(keys.flatMap((k) => (section[k] ? [[k, section[k]!] as const] : [])));
+}
+
 // --- Places ---------------------------------------------------------------------------------
 
 interface Place { id: string; token: string; name: string; wiki: string }
@@ -82,14 +108,17 @@ const places: Place[] = [
     id: s.id, token: stateToken(s.id), name: s.name, wiki: s.wiki,
   })),
 ];
-const overrides: Record<string, string | false> = fs.existsSync(OVERRIDES) ? JSON.parse(fs.readFileSync(OVERRIDES, 'utf8')) : {};
+/** id -> false (no photo), a Commons file to use, or files to skip (the next candidate is used). */
+type Override = false | string | { skip: string[]; why?: string };
+const overrides: Record<string, Override> = fs.existsSync(OVERRIDES) ? JSON.parse(fs.readFileSync(OVERRIDES, 'utf8')) : {};
+const norm = (file: string) => (file.startsWith('File:') ? file : `File:${file}`).replace(/_/g, ' ');
 
 // --- Candidates -----------------------------------------------------------------------------
 
 /** Wikipedia title -> Wikidata id and lead image. */
-async function articles(titles: string[]) {
-  const out = new Map<string, { qid?: string; image?: string }>();
-  for (const batch of chunks(titles, 50)) {
+const articles = (titles: string[]) =>
+  cached(lookup.articles, titles, async (batch) => {
+    const out = new Map<string, Article>();
     const r = await api('https://en.wikipedia.org/w/api.php', {
       action: 'query', titles: batch.join('|'), redirects: '1', prop: 'pageprops|pageimages', ppprop: 'wikibase_item', piprop: 'name',
     });
@@ -104,9 +133,8 @@ async function articles(titles: string[]) {
       const p = pages.get(k);
       if (p && !p.missing) out.set(t, { qid: p.pageprops?.wikibase_item, image: p.pageimage ? `File:${p.pageimage}` : undefined });
     }
-  }
-  return out;
-}
+    return out;
+  });
 
 interface Claim { mainsnak: { datavalue?: { value: unknown } }; rank: string }
 const claimValues = (claims: Record<string, Claim[]> | undefined, prop: string) =>
@@ -116,26 +144,24 @@ const claimValues = (claims: Record<string, Claim[]> | undefined, prop: string) 
     .map((c) => c.mainsnak.datavalue!.value);
 
 /** Wikidata id -> images (P18) and capital/headquarters ids (P36). */
-async function entities(qids: string[]) {
-  const out = new Map<string, { images: string[]; capitals: string[] }>();
-  for (const batch of chunks([...new Set(qids)], 50)) {
+const entities = (qids: string[]) =>
+  cached(lookup.entities, qids, async (batch) => {
+    const out = new Map<string, Entity>();
     const r = await api('https://www.wikidata.org/w/api.php', { action: 'wbgetentities', ids: batch.join('|'), props: 'claims' });
-    for (const [qid, e] of Object.entries(r.entities as Record<string, { claims?: Record<string, Claim[]> }>)) {
+    for (const [qid, e] of Object.entries(r.entities as Record<string, { claims?: Record<string, Claim[]>; missing?: string }>)) {
+      if (e.missing !== undefined) continue;
       out.set(qid, {
         images: claimValues(e.claims, 'P18').map((v) => `File:${v as string}`),
         capitals: claimValues(e.claims, 'P36').map((v) => (v as { id: string }).id),
       });
     }
-  }
-  return out;
-}
-
-interface FileInfo { title: string; pageid: number; mime: string; width: number; height: number; thumb: string; meta: Record<string, { value: string }> }
+    return out;
+  });
 
 /** Commons file metadata, with a thumbnail URL about 960 px wide. */
-async function fileInfo(titles: string[]) {
-  const out = new Map<string, FileInfo>();
-  for (const batch of chunks([...new Set(titles)], 50)) {
+const fileInfo = (titles: string[]) =>
+  cached(lookup.files, titles, async (batch) => {
+    const out = new Map<string, FileInfo>();
     const r = await api('https://commons.wikimedia.org/w/api.php', {
       action: 'query', titles: batch.join('|'), prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '960',
       iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|Credit|Restrictions|AttributionRequired', iiextmetadatalanguage: 'en',
@@ -151,11 +177,22 @@ async function fileInfo(titles: string[]) {
       if (!p || p.missing || !ii || !p.pageid) continue;
       out.set(t, { title: follow.get(t) ?? t, pageid: p.pageid, mime: ii.mime, width: ii.width, height: ii.height, thumb: ii.thumburl ?? ii.url, meta: ii.extmetadata ?? {} });
     }
-  }
-  return out;
+    return out;
+  });
+
+/**
+ * For files under 960 px the API gives the original on upload.wikimedia.org, which rate-limits
+ * scripts hard. Ask the thumbnail server for the standard 500 px size instead (it only serves
+ * standard widths: 500, 960, ...).
+ */
+function thumbUrl(url: string): string {
+  const u = new URL(url);
+  if (u.host !== 'upload.wikimedia.org') return url;
+  const m = u.pathname.match(/^\/wikipedia\/commons\/(\w\/\w\w)\/([^/]+)$/);
+  return m ? `https://thumb.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/500px-${m[2]}` : url;
 }
 
-const BAD_NAME = /\bmaps?\b|locator|location|\bflag\b|\bseal\b|emblem|logo|coat[ _]of[ _]arms|symbol|insignia|banner|sign[ _]?board|name[ _]?board|station|junction|\bstn\b|\bjn\b|screenshot/i;
+const BAD_NAME = /\bmaps?\b|locator|location|\bISS\d|nasa|\bsat\b|geocover|\boli\b|from space|landsat|sentinel|modis|\bLOC\b|administered|showing|satellite|topograph|\bflag\b|\bseal\b|emblem|logo|coat[ _]of[ _]arms|symbol|insignia|banner|sign[ _]?board|name[ _]?board|station|junction|\bstn\b|\bjn\b|screenshot/i;
 const FREE = /^(cc0|cc[ -]by(-sa)?[ -]\d|public domain|pd\b|pd-)/i;
 
 function why(f: FileInfo | undefined): string | null {
@@ -189,17 +226,21 @@ async function main() {
     const o = overrides[p.id];
     if (o === false) continue;
     if (typeof o === 'string') {
-      candidates.set(p.id, [{ file: o.startsWith('File:') ? o : `File:${o}`, from: 'override' }]);
+      candidates.set(p.id, [{ file: norm(o), from: 'override' }]);
       continue;
     }
+    const skip = new Set(o?.skip.map(norm));
     const a = arts.get(p.wiki);
     const e = a?.qid ? ents.get(a.qid) : undefined;
     const cap = e?.capitals[0] ? capitals.get(e.capitals[0]) : undefined;
-    candidates.set(p.id, [
-      ...(e?.images ?? []).map((file) => ({ file, from: 'place' as const })),
-      ...(cap?.images ?? []).map((file) => ({ file, from: 'hq' as const })),
-      ...(a?.image ? [{ file: a.image, from: 'article' as const }] : []),
-    ]);
+    candidates.set(
+      p.id,
+      [
+        ...(e?.images ?? []).map((file) => ({ file, from: 'place' as const })),
+        ...(cap?.images ?? []).map((file) => ({ file, from: 'hq' as const })),
+        ...(a?.image ? [{ file: a.image, from: 'article' as const }] : []),
+      ].filter((c) => !skip.has(norm(c.file))),
+    );
   }
   const infos = await fileInfo([...candidates.values()].flat().map((c) => c.file.replace(/_/g, ' ')));
 
@@ -208,38 +249,43 @@ async function main() {
   const none: string[] = [];
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  let done = 0;
+  // Candidates that pass, per place.
+  const usable = new Map<string, { info: FileInfo; from: PhotoEntry['from'] }[]>();
   for (const p of places) {
-    const list = candidates.get(p.id) ?? [];
-    let picked: { info: FileInfo; from: PhotoEntry['from'] } | undefined;
-    for (const c of list) {
+    const ok: { info: FileInfo; from: PhotoEntry['from'] }[] = [];
+    for (const c of candidates.get(p.id) ?? []) {
       const info = infos.get(c.file.replace(/_/g, ' '));
       const bad = c.from === 'override' ? (info ? null : 'not on Commons') : why(info);
       if (bad) {
         const k = bad.split(' ')[0];
         rejected.set(k, (rejected.get(k) ?? 0) + 1);
-        continue;
+      } else ok.push({ info: info!, from: c.from });
+    }
+    usable.set(p.id, ok);
+  }
+  let done = 0;
+  for (const p of places) {
+    let picked: { info: FileInfo; from: PhotoEntry['from'] } | undefined;
+    for (const c of usable.get(p.id)!) {
+      try {
+        const raw = await get(thumbUrl(c.info.thumb), true);
+        await sharp(raw)
+          .rotate()
+          .resize(W, H, { fit: 'cover', position: sharp.strategy.attention })
+          .webp({ quality: 60, effort: 6 })
+          .toFile(path.join(OUT_DIR, `${p.token}.webp`));
+        picked = c;
+        break;
+      } catch (err) {
+        const e = err as Error & { cause?: { code?: string; message?: string } };
+        console.warn(`  ${p.id} ${p.name}: ${e.message} ${e.cause?.code ?? e.cause?.message ?? ''}`);
       }
-      picked = { info: info!, from: c.from };
-      break;
     }
     if (!picked) {
       none.push(`${p.id} ${p.name}`);
       continue;
     }
     const { info, from } = picked;
-    try {
-      const raw = await get(info.thumb, true);
-      await sharp(raw)
-        .rotate()
-        .resize(W, H, { fit: 'cover', position: sharp.strategy.attention })
-        .webp({ quality: 60, effort: 6 })
-        .toFile(path.join(OUT_DIR, `${p.token}.webp`));
-    } catch (err) {
-      console.warn(`  ${p.id} ${p.name}: ${(err as Error).message}`);
-      none.push(`${p.id} ${p.name} (download failed)`);
-      continue;
-    }
     manifest[p.id] = {
       file: info.title,
       pageid: info.pageid,

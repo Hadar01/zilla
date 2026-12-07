@@ -1,1 +1,121 @@
-{}
+{
+ "22": {
+  "skip": [
+   "File:Mandi district.jpg"
+  ],
+  "why": "sign reads MANDI"
+ },
+ "40": {
+  "skip": [
+   "File:Bus Terminal Nawashahr Punjab.jpg"
+  ],
+  "why": "sign reads Nawanshahr"
+ },
+ "49": {
+  "skip": [
+   "File:Dehradun India 2006-4.JPG"
+  ],
+  "why": "station board reads Dehradun"
+ },
+ "74": {
+  "skip": [
+   "File:Welcome to Sirsa sign over road.jpg"
+  ],
+  "why": "sign reads Welcome to Sirsa"
+ },
+ "100": {
+  "skip": [
+   "File:Sri Ganganagar (03).jpg"
+  ],
+  "why": "station board reads Sri Ganganagar"
+ },
+ "129": {
+  "skip": [
+   "File:Building of Tehsildar of Nagar Parishad Nawabganj Barabanki.jpg"
+  ],
+  "why": "sign reads Barabanki (Hindi)"
+ },
+ "172": {
+  "skip": [
+   "File:Muzaffarnagar platformboard.jpg"
+  ],
+  "why": "station board reads Muzaffarnagar"
+ },
+ "203": {
+  "skip": [
+   "File:Kishanganj at night.jpg"
+  ],
+  "why": "sign reads Kishanganj"
+ },
+ "234": {
+  "skip": [
+   "File:Lohit View.jpg"
+  ],
+  "why": "sign reads Lohit view"
+ },
+ "285": {
+  "skip": [
+   "File:Dhubunir Ghat.JPG",
+   "File:Dhuburi collage.jpg"
+  ],
+  "why": "sign reads Dhubri (Assamese)"
+ },
+ "362": {
+  "skip": [
+   "File:P N College, Khordha 2.jpg"
+  ],
+  "why": "sign reads Khurda"
+ },
+ "399": {
+  "skip": [
+   "File:Vidya Niketan Chhindwara.jpg"
+  ],
+  "why": "arch reads Chhindwara (Hindi)"
+ },
+ "427": {
+  "skip": [
+   "File:Sehore - October 2018.jpg"
+  ],
+  "why": "hazy aerial view, unrecognisable"
+ },
+ "445": {
+  "skip": [
+   "File:Jilla Panchayat Bhawan Dahod.jpg",
+   "File:Dahod Bus stand.jpg"
+  ],
+  "why": "sign reads Dahod (Gujarati)"
+ },
+ "598": {
+  "skip": [
+   "File:Thirumalairajan Pattinam from Karaikal District.jpg"
+  ],
+  "why": "a map, not a photo"
+ },
+ "600": {
+  "skip": [
+   "File:Pondicherry (6066416085).jpg",
+   "File:Pondicherrry ,Puducherry.JPG"
+  ],
+  "why": "monument reads Pondicherry"
+ },
+ "624": {
+  "skip": [
+   "File:Jammu Tawi to Delhi - Rail side views 18.JPG"
+  ],
+  "why": "station board reads Samba"
+ },
+ "690": {
+  "skip": [
+   "File:Kothagudem club entrance in Khammam district.jpg"
+  ],
+  "why": "sign reads Kothagudem"
+ },
+ "699": {
+  "skip": [
+   "File:Asifabad.jpg"
+  ],
+  "why": "arch names Kumuram Bheem (Telugu)"
+ },
+ "507": "File:A typical charminar evening.jpg",
+ "TG": "File:A typical charminar evening.jpg"
+}

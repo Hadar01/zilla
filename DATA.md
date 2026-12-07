@@ -152,7 +152,8 @@ How a photo is chosen, for each place in order:
 
 The first candidate that passes is used. A candidate is skipped if it is not a JPEG (maps, flags
 and logos are almost always SVG or PNG), its file name mentions a map, locator, flag, seal,
-emblem, logo, station, junction or name board, its licence is not CC0, CC BY, CC BY-SA or public
+emblem, logo, station, junction or name board, or marks it as a view from space (ISS, NASA,
+Landsat: these show a coastline or a state's shape), its licence is not CC0, CC BY, CC BY-SA or public
 domain, Commons marks it as an insignia or trademark, or it is a narrow panorama or smaller
 than 480 px.
 
@@ -165,12 +166,24 @@ licence (linked) and "cropped" under the photo. After the game it adds a link to
 (`commons.wikimedia.org/?curid=<page id>`); during the game that link is left out because the
 page title names the place. Photos licensed CC BY-SA stay CC BY-SA in their cropped form.
 
-**Overrides.** `data/photo-overrides.json` maps an id (LGD code, or state code) to `false` for
-no photo, or to a Commons file name to use instead, e.g.
+**Overrides.** `data/photo-overrides.json` maps an id (LGD code, or state code) to one of:
+`false` for no photo; a Commons file name to use instead; or `{ "skip": [files], "why": "..." }`
+to pass over particular files and take the next candidate. For example:
 
 ```json
-{ "214": "File:Purnia Kali Mandir.jpg", "AN": false }
+{
+  "214": "File:Purnia Kali Mandir.jpg",
+  "AN": false,
+  "653": { "skip": ["File:Lohit view.jpg"], "why": "sign names the district" }
+}
 ```
+
+Every photo was looked at before launch. 22 were passed over for the next candidate, mostly
+because a sign, station board or arch in the photo names the district (in English, Hindi,
+Gujarati, Telugu or Assamese); one was a map and one an unrecognisable aerial view. The reason
+for each is in the file. Hyderabad and Telangana use a Charminar photo chosen by hand. 72 places
+have no photo, usually because Wikidata has none or only a map or a PNG collage; their games
+simply skip the photo hint.
 
 Then run `npm run build-photos` again. API answers and downloads are cached in
 `data/.cache/photos/`; `--refresh` asks the APIs again. Behind an HTTPS proxy, run it with

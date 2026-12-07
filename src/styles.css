@@ -637,6 +637,7 @@ footer {
 }
 
 .hints li {
+  min-width: 0;
   padding: 8px 12px;
   border-radius: var(--radius);
   background: var(--card);
@@ -662,7 +663,8 @@ footer {
   column-gap: 1.1em;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: 0.04em;
-  white-space: pre;
+  /* Long names wrap between blanks rather than widen the page. */
+  white-space: pre-wrap;
 }
 
 .photo {
