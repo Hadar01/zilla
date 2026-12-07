@@ -19,7 +19,7 @@ export function squares(proximity: number): string {
   return '🟩'.repeat(green) + '🟨'.repeat(yellow) + '⬛'.repeat(5 - green - yellow);
 }
 
-/** "zilla.example.com", or "zilla.example.com/#easy" for easy mode. */
+/** "ryuk.live", or "ryuk.live/#easy" for easy mode. */
 export function shareLink(kind: Kind, site: string = SITE_URL): string {
   const host = site.replace(/^https?:\/\//, '').replace(/\/$/, '');
   return kind === 'state' ? `${host}/#easy` : host;

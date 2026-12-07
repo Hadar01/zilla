@@ -1,13 +1,13 @@
-// Site-wide settings. Set LAUNCH_DATE here and VITE_SITE_URL in .env before going live.
+// Site-wide settings. The site address is VITE_SITE_URL in .env.
 
 // import.meta.env exists under Vite and Vitest, not when the build scripts run in plain Node.
 const env: Partial<ImportMetaEnv> = import.meta.env ?? {};
 
-/** IST calendar date of puzzle #1. Placeholder: set it to the real launch day. */
-export const LAUNCH_DATE = '2026-12-15';
+/** IST calendar date of puzzle #1. Changing it after launch renumbers every puzzle. */
+export const LAUNCH_DATE = '2026-12-07';
 
-/** Public address, from VITE_SITE_URL in .env (placeholder until the domain is chosen). */
-export const SITE_URL = env.VITE_SITE_URL || 'https://zilla.example.com';
+/** Public address, from VITE_SITE_URL in .env. */
+export const SITE_URL = env.VITE_SITE_URL || 'https://ryuk.live';
 
 export const MAX_GUESSES = 6;
 

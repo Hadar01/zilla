@@ -28,39 +28,46 @@ npm run dev
 | `npm test` | Run the tests (Vitest) |
 | `npm run build-data` | Regenerate `public/data/` from the SoI file in `data/raw/` |
 | `npm run build-schedule` | Regenerate the daily schedules in `src/data/schedule.ts` |
+| `npm run deploy` | Test, build and publish to the live site (see Hosting) |
 | `node scripts/build-images.mjs` | Redraw the link-preview image and home-screen icon (needs Playwright) |
 
 Generated data, schedule and images are committed, so a normal build needs none of the
 generator scripts.
 
-## Before launch
+## Hosting
 
-1. Set `LAUNCH_DATE` in `src/config.ts` (the IST date of puzzle #1), then run
-   `npm run build-schedule`. A test fails if the two disagree.
-2. Set `VITE_SITE_URL` in `.env` to the real address (no trailing slash). It is used in the
-   share text and the link-preview tags.
-3. `npm test && npm run build`.
+Live at **https://ryuk.live**, served by GitHub Pages from the `gh-pages` branch of this repo.
+Puzzle #1 was Monday 7 December 2026 (`LAUNCH_DATE` in `src/config.ts`).
 
-## Deploy
+**Publishing a change**: commit it, then `npm run deploy`. That runs the tests, builds, and
+force-pushes `dist/` to `gh-pages`; the site updates a minute or two later. The `gh-pages`
+branch only ever holds the latest build.
 
-The build output in `dist/` is plain static files. Any static host works; it must serve the
-site from the domain root (or see "Sub-path" below).
+**Settings that make it work**
 
-**Cloudflare Pages** (recommended: free, fast in India, reads `public/_headers`):
+- `public/CNAME` holds `ryuk.live`; `.env` has `VITE_SITE_URL=https://ryuk.live` (used in the share
+  text and link previews).
+- Repo Settings → Pages: source "Deploy from a branch", branch `gh-pages`, folder `/`, custom
+  domain `ryuk.live`, Enforce HTTPS on.
+- DNS for ryuk.live, at the domain's registrar:
 
-1. Push the repo to GitHub.
-2. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the repo.
-3. Build command `npm run build`, output directory `dist`, environment variable
-   `NODE_VERSION=20`.
-4. Add the custom domain, and make sure it matches `VITE_SITE_URL`.
+  | Type | Name | Value |
+  |---|---|---|
+  | A | `@` | `185.199.108.153` |
+  | A | `@` | `185.199.109.153` |
+  | A | `@` | `185.199.110.153` |
+  | A | `@` | `185.199.111.153` |
+  | AAAA | `@` | `2606:50c0:8000::153` |
+  | AAAA | `@` | `2606:50c0:8001::153` |
+  | AAAA | `@` | `2606:50c0:8002::153` |
+  | AAAA | `@` | `2606:50c0:8003::153` |
+  | CNAME | `www` | `hadar01.github.io` |
 
-**Netlify**: same build command and output directory; `public/_headers` is read there too.
-
-**Any other host**: run `npm run build` and upload `dist/`. Set long caching on `/assets/*`
-(file names are hashed) and short caching on `index.html` and `/data/*`.
-
-**Sub-path** (e.g. GitHub Pages at `user.github.io/zilla/`): build with
-`npx vite build --base=/zilla/` and set `VITE_SITE_URL` to the full URL including the path.
+**Moving to another host** (Cloudflare Pages, Netlify or any static host): build command
+`npm run build`, output directory `dist`, Node 20. `public/_headers` sets cache rules on
+Cloudflare Pages and Netlify; GitHub Pages ignores it. For a sub-path (e.g.
+`user.github.io/zilla/`), build with `npx vite build --base=/zilla/` and set `VITE_SITE_URL` to
+the full URL including the path.
 
 ## Daily schedule
 

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "build-data": "tsx scripts/build-data.ts",
-    "build-schedule": "tsx scripts/build-schedule.ts"
+    "build-schedule": "tsx scripts/build-schedule.ts",
+    "deploy": "bash scripts/deploy.sh"
   },
   "engines": {
     "node": ">=20"

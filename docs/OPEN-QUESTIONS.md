@@ -2,12 +2,11 @@
 
 Things I decided without being sure. Each is easy to change.
 
-## Needed before launch
+## Settled
 
-1. **Launch date**: `LAUNCH_DATE` in `src/config.ts` is a placeholder (2026-12-15). Changing it
-   after launch renumbers every puzzle.
-2. **Domain**: `VITE_SITE_URL` in `.env` is a placeholder (`zilla.example.com`). It appears in
-   every shared result and in the link preview.
+1. **Launch date**: puzzle #1 is Monday 7 December 2026 (owner's choice). Changing
+   `LAUNCH_DATE` now would renumber every puzzle.
+2. **Domain**: https://ryuk.live, on GitHub Pages.
 
 ## Game rules
 
@@ -45,4 +44,6 @@ Things I decided without being sure. Each is easy to change.
     today's answer, as with Wordle.
 15. **The schedule is in the page twice** (7 KB in the HTML, also in the JS) so the silhouette
     can start loading before the JavaScript. That is what gets it under 2 s on slow 4G.
-16. **Hosting**: README recommends Cloudflare Pages. Any static host works.
+16. **Hosting**: GitHub Pages, because it needed no new account or key. It ignores the cache
+    rules in `public/_headers` (every file is cached for 10 minutes), which is fine at this size.
+    Cloudflare Pages would be a little faster in India and honours those rules.
